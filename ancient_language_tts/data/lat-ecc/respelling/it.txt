@@ -20,6 +20,8 @@ An unstressed /ɛ/ or /ɔ/ is e or o. The voice has open e and open o only in a 
 
 An unstressed /ɛ/ after the stressed syllable and directly before another vowel is è, although it carries no stress. Written e there, the voice glides it to [j]: àlea comes out [ˈalja]. /ˈa.lɛ.a/ is àlèa. /ˈi.dɛ.ɔ/ is ìdèo. /ˈtran.sɛ.ant/ is trànsèant. This applies only after the stress. An /ɛ/ before the stressed syllable stays e.
 
+An unstressed /i/ after the stressed syllable, right after /tʃ/, /dʒ/ or /ʃ/ and directly before another vowel, is ì, although it carries no stress. Written i there, ci, gi and sci are only the spelling of the consonant and the i is silent: fàciam comes out [ˈfatʃam]. /ˈfa.tʃi.am/ is fàcìam. /ˈspɛ.tʃi.ɛs/ is spècìes. /ˈnɛʃ.ʃi.ɔ/ is nèscìo. /ˈkɔn.ʃi.a/ is cònscìa. This applies only after the stress.
+
 Consonants
 - /tʃ/ → c before e or i. /ˈtʃɛ.lum/ is cèlum. /ˈtʃi.bus/ is cìbus.
 - /dʒ/ → g before e or i. /rɛˈdʒi.na/ is regìna.
@@ -33,6 +35,7 @@ Consonants
 - /dz/ /d.dz/ → z. One z. /ˈdzɛ.lus/ is zèlus. /ˈgad.dza/ is gàza. z is also the spelling of /ts/, and the voice may not keep [dz] and [ts] apart.
 - /z/ → s. This is the voiced s of word-initial ex-. /ɛgˈzau.di/ is egsàudi. The voice may say [s].
 - /ks/ /k.s/ → x, read [ks]. /ˈfɛ.liks/ is fèlix. /miksˈtu.ra/ is mixtùra. /ˈfiŋk.sit/ is fìnxit.
+- /ks/ before /k/ → ks, never x. The voice reads xc as [ʃ] and drops the [k]. /ɛks.kuˈsa.tur/ is ekscussàtur. /ɛksˈkur.sus/ is ekscùrsus.
 - /kʷ/ → qu, read [kw].
 - /gʷ/ → gu, read [gw].
 - /v/ → v.

@@ -134,6 +134,7 @@ def run(
         "settings": _settings(source, target, len(texts), chosen, tier, effort),
         "overall": _metrics(rows, None),
         "by_voice": [{**voice, **_metrics(rows, voice["name"])} for voice in chosen],
+        "by_voice_shared": _shared_by_voice(rows, chosen),
         "ranking": _ranking(rows, chosen),
         "worst_sentences": _worst(rows),
         "sentences": rows,
@@ -344,6 +345,29 @@ def _worst(rows: list[dict]) -> list[dict]:
     return sorted(ranked, key=lambda r: -r["mismatch"])
 
 
+def _shared_by_voice(rows: list[dict], voices: list[dict]) -> dict:
+    """Each voice's mean and stdev of mismatch over the sentences every voice was heard on.
+
+    Restricting to the shared sentences makes the voices comparable: a voice
+    whose hard sentences failed is not flattered by their absence.
+    """
+    names = [v["name"] for v in voices]
+    shared = [
+        row for row in rows
+        if all("mismatch" in row["takes"].get(name, {}) for name in names)
+    ]
+    by_voice = []
+    for voice in voices:
+        scores = [row["takes"][voice["name"]]["mismatch"] for row in shared]
+        by_voice.append({
+            "name": voice["name"],
+            "gender": voice["gender"],
+            "mismatch_mean": statistics.fmean(scores) if scores else None,
+            "mismatch_stdev": statistics.pstdev(scores) if scores else None,
+        })
+    return {"sentences": len(shared), "of": len(rows), "voices": by_voice}
+
+
 def _ranking(rows: list[dict], voices: list[dict]) -> list[dict]:
     """Every heard take, worst first: one entry per (sentence, voice)."""
     gender = {v["name"]: v["gender"] for v in voices}
@@ -423,16 +447,30 @@ def _write_page(folder: Path, report: dict) -> Path:
             f'<div class="k">heard</div><div class="ipa">{e(t["heard"])}</div></td>'
             "</tr>"
         )
-    options = "".join(
-        f'<option>{e(v["name"])}</option>' for v in s["voices"]
-    )
     pooled = f'{o["mismatch_pooled"]:.3f}' if o.get("takes") else "–"
+    shared = report["by_voice_shared"]
+    # Best voice first, by mean mismatch on the shared sentences; unscored voices last.
+    ordered = sorted(shared["voices"], key=lambda v: (v["mismatch_mean"] is None, v["mismatch_mean"] or 0))
+    options = "".join(f'<option>{e(v["name"])}</option>' for v in ordered)
+    voice_rows = []
+    for v in ordered:
+        mean = f'{v["mismatch_mean"]:.3f}' if v["mismatch_mean"] is not None else "–"
+        std = f'{v["mismatch_stdev"]:.3f}' if v["mismatch_stdev"] is not None else "–"
+        voice_rows.append(
+            f'<tr data-voice="{e(v["name"])}"><td>{e(v["name"])}</td>'
+            f'<td>{e(v["gender"] or "")}</td>'
+            f'<td class="n">{mean}</td><td class="n">{std}</td></tr>'
+        )
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>{e(s["source"])} → {e(s["target"])}: takes ranked</title>
 <style>
   body {{ font: 14px/1.4 system-ui, sans-serif; margin: 1.5rem; color: #222; }}
   h1 {{ font-size: 1.3rem; margin: 0 0 .3rem; }}
+  h2 {{ font-size: 1.1rem; margin: 1.5rem 0 .3rem; }}
+  #voices {{ width: auto; margin-bottom: 1rem; }}
+  #voices tbody tr {{ cursor: pointer; }}
+  #voices tbody tr:hover {{ background: #f6f6f6; }}
   .meta {{ color: #666; margin-bottom: 1rem; }}
   table {{ border-collapse: collapse; width: 100%; }}
   th, td {{ border-bottom: 1px solid #ddd; padding: .5rem; vertical-align: top; text-align: left; }}
@@ -447,16 +485,31 @@ def _write_page(folder: Path, report: dict) -> Path:
 <div class="meta">tier {e(s["tier"])}, effort {e(s["effort"])} ·
   {o.get("takes", 0)} takes · pooled mismatch {pooled} (0 is a perfect match) ·
   voice <select id="voice"><option value="">all</option>{options}</select></div>
-<table><thead><tr><th>rank</th><th>mismatch</th><th>sentence</th><th>voice</th>
+<h2>by voice</h2>
+<div class="meta">mismatch over the {shared["sentences"]} sentences (of {shared["of"]})
+  heard with every voice, so the voices are compared on the same set · best first ·
+  click a voice to show only its takes</div>
+<table id="voices"><thead><tr><th>voice</th><th>gender</th><th>mean</th><th>std</th></tr></thead><tbody>
+{chr(10).join(voice_rows)}
+</tbody></table>
+<h2>takes</h2>
+<table id="takes"><thead><tr><th>rank</th><th>mismatch</th><th>sentence</th><th>voice</th>
 <th>audio</th><th>text</th></tr></thead><tbody>
 {chr(10).join(rows)}
 </tbody></table>
 <script>
   // Show one voice only.
-  document.getElementById("voice").onchange = (ev) => {{
-    for (const row of document.querySelectorAll("tbody tr"))
-      row.hidden = ev.target.value !== "" && row.dataset.voice !== ev.target.value;
+  const pick = document.getElementById("voice");
+  pick.onchange = () => {{
+    for (const row of document.querySelectorAll("#takes tbody tr"))
+      row.hidden = pick.value !== "" && row.dataset.voice !== pick.value;
   }};
+  for (const row of document.querySelectorAll("#voices tbody tr"))
+    row.onclick = () => {{
+      pick.value = pick.value === row.dataset.voice ? "" : row.dataset.voice;
+      pick.onchange();
+      document.getElementById("takes").scrollIntoView();
+    }};
   // One take plays at a time.
   document.addEventListener("play", (ev) => {{
     for (const a of document.querySelectorAll("audio")) if (a !== ev.target) a.pause();

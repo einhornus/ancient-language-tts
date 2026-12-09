@@ -18,7 +18,7 @@ Long vowels
 
 Short vowels
 - /ɑ/ → a. /e/ → e. /i/ → i. /u/ → oe, stressed and unstressed alike: /ˈsu.nuz/ is soenoez. Dutch u is the front [y], so it is never written.
-- A stressed /ɑ/, /e/, or /i/ must stand in a closed Dutch syllable. When its IPA syllable ends in the vowel, double the first consonant after it: /ˈdɑ.ɣɑz/ is daggaz, /ˈɣe.βɑ.nɑ̃/ is gevvana, /ˈkʷe.nɔː/ is kwennô, /ˈxi.mi.nɑi̯/ is chimminai. ch is never doubled. It closes the syllable already: /ˈse.xʷɑ.nɑ̃/ is sechwana.
+- A stressed /ɑ/, /e/, or /i/ must stand in a closed Dutch syllable. When its IPA syllable ends in the vowel, double the first consonant after it: /ˈdɑ.ɣɑz/ is daggaz, /ˈɣe.βɑ.nɑ̃/ is gevvana, /ˈkʷe.nɔː/ is kwennô, /ˈxi.mi.nɑi̯/ is chimminai. ch is never doubled. It closes the syllable already: /ˈse.xʷɑ.nɑ̃/ is sechana.
 - An unstressed /e/ in an open syllable doubles the next consonant too, or Dutch reads it as a schwa: /ˈun.se.rɑz/ is oenserraz.
 - Any other unstressed short vowel in an open syllable is the plain letter: /ˈku.niŋ.gɑz/ is koeninggaz, /ˈtɑ.wi.ðɔː/ is tawidô. Dutch shortens unstressed vowels on its own.
 - Never double j or w, or a consonant after oe, ie, ê, ô, a long vowel, or a diphthong, except for a geminate. Before j or w the vowel stays the plain letter: /ˈxle.wɑ.ɣɑs.tiz/ is chlewagastiz, /ˈtɑ.wi.ðɔː/ is tawidô.
@@ -50,8 +50,8 @@ Consonants
 - /θ/ → t. /ð/ → d. Dutch has neither sound, and a Dutch speaker says t and d for them: /ˈθriːz/ is triez, /ˈbrɔː.θɛːr/ is brôtêr, /ˈtɑ.wi.ðɔː/ is tawidô, /ˈɸɑ.ðɛːr/ is faddêr.
 - /z/ → z, in every position: /ˈdɑ.ɣɑz/ is daggaz, /ˈrɑz.dɔː/ is razdô. Never s and never r.
 - /x/ → ch, in every position, at the start of a word too, where Dutch reads ch as [x] the way it does in chaos and chloor: /ˈxun.dɑz/ is choendaz, /ˈxlɑi̯.βɑz/ is chlaivaz, /ˈnɑxts/ is nachts, /ˈjɑx/ is jach, /ˈwiːx.nɑi̯/ is wiechnai.
-- /xʷ/ → chw, in every position: /ˈxʷɑt/ is chwat, /ˈse.xʷɑ.nɑ̃/ is sechwana.
-- /kʷ/ → kw: /ˈkʷe.nɔː/ is kwennô. /gʷ/ → gw, and ggw after /ŋ/ between vowels: /ˈsiŋ.gʷɑ.nɑ̃/ is singgwana. /ɣʷ/ → gw.
+- /xʷ/ → chw at the start of a word: /ˈxʷɑt/ is chwat. Inside a word, between vowels or after a consonant, /xʷ/ → ch, with no w: /ˈse.xʷɑ.nɑ̃/ is sechana, /ˈsi.xʷi.θi/ is sichiti. Dutch splits chw there into ch and a w of its own, which is heard as an extra consonant.
+- /kʷ/ → kw: /ˈkʷe.nɔː/ is kwennô. /gʷ/ → gw at the start of a word. After /ŋ/ between vowels it is ngg, with no w, for the same reason as ch: /ˈsiŋ.gʷɑ.nɑ̃/ is singgana. /ɣʷ/ → gw.
 - /w/ → w. /j/ → j: /ˈjɑx/ is jach.
 - /kn/, /gn/, /wr/, and /wl/ keep both consonants.
 - A geminate, the same consonant on both sides of a syllable break, is a doubled letter: /ˈɸul.lɑz/ is foellaz, /ˈkun.nɑ.nɑ̃/ is koennana, /ˈtwɑj.jɔ̃ːː/ is twajjô. /θ.θ/ is tt. /x.x/ is ch.
@@ -69,5 +69,6 @@ Lost in the Dutch reading
 - /θ/ and /ð/, which become t and d.
 - The stop /g/ after ng. Dutch g is a fricative.
 - The bilabial /ɸ/ and /β/ come out as labiodental f and v. /w/ becomes the labiodental Dutch w.
+- The rounding of /xʷ/ and /gʷ/ inside a word: sechana and singgana lose their w.
 - /eu̯/ comes out with a long e, and /ɔːu̯/ is not a Dutch diphthong.
 - Gemination. Dutch says a doubled letter as one consonant, and a doubled letter also only marks a short vowel.

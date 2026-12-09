@@ -1,5 +1,15 @@
 [
   {
+    "id": "HXR81bVW0wTnYPp0qign",
+    "name": "PIE testing",
+    "description": ".",
+    "locale": "uk-UA",
+    "age": "middle_aged",
+    "gender": "male",
+    "tags": [],
+    "popularity": 100
+  },
+  {
     "id": "Ntd0iVwICtUtA6Fvx27M",
     "name": "Evgeniy Shevchenko - Vibrant & Rich",
     "description": "Warm Ukrainian bass-baritone (around 100 Hz) with crystal-clear diction and an even, unhurried flow that holds attention across long chapters. The most-used Ukrainian male voice for narration in the library, verified by ElevenLabs in 12 languages. Ideal for audiobooks, documentaries, narration, commercials, eLearning, corporate video, and voiceover. \nKey qualities: warm, steady, trustworthy.",
@@ -66,7 +76,7 @@
   {
     "id": "BFmokXObxZMCBXC0A9ny",
     "name": "Taras Boyko - Resonant and Flowing",
-    "description": "Deep, articulate, and emotionally resonant, this Ukrainian male voice combines authority with genuine warmth—crafted for audiobooks, narration, and thoughtful storytelling.",
+    "description": "Deep, articulate, and emotionally resonant, this Ukrainian male voice combines authority with genuine warmthâ€”crafted for audiobooks, narration, and thoughtful storytelling.",
     "locale": "uk-UA",
     "age": "middle_aged",
     "gender": "male",
@@ -82,7 +92,7 @@
   {
     "id": "dZde1M1SiLkAKiqjpqqT",
     "name": "Anton - Unusual, Pleasant and Mysterious",
-    "description": "Warm Male Ukrainian baritone with crystal-clear diction and a gentle Slavic undertone. With years of broadcast and voiceover experience, Anton brings dynamic range and emotive depth to every project. His precise  natural warmth inspire trust and engagement—ideal for commercials, documentaries, narration, and eLearning.",
+    "description": "Warm Male Ukrainian baritone with crystal-clear diction and a gentle Slavic undertone. With years of broadcast and voiceover experience, Anton brings dynamic range and emotive depth to every project. His precise  natural warmth inspire trust and engagementâ€”ideal for commercials, documentaries, narration, and eLearning.",
     "locale": "uk-UA",
     "age": "middle_aged",
     "gender": "male",
@@ -178,7 +188,7 @@
   {
     "id": "0CH1jv2shWMGGZ3uM0rX",
     "name": "Yevhenii - Calm, Articulate and Sharp",
-    "description": "For lectures, online courses, and audiobooks — confident, clear, and pleasant for long listening. A calm, expressive Ukrainian male voice with a natural tone.",
+    "description": "For lectures, online courses, and audiobooks â€” confident, clear, and pleasant for long listening. A calm, expressive Ukrainian male voice with a natural tone.",
     "locale": "uk-UA",
     "age": "middle_aged",
     "gender": "male",
@@ -209,8 +219,8 @@
   },
   {
     "id": "9oLzyMRRRWl0OdCCVwlU",
-    "name": "Pavlo Lysenko - Premium Audiobook",
-    "description": "Warm, velvety, and effortlessly smooth, this Ukrainian male voice blends elegance with quiet authority — perfect for audiobooks, podcasts, and storytelling that demands depth and presence.",
+    "name": "PavloÂ Lysenko -Â Premium Audiobook",
+    "description": "Warm, velvety, and effortlessly smooth, this Ukrainian male voice blends elegance with quiet authority â€” perfect for audiobooks, podcasts, and storytelling that demands depth and presence.",
     "locale": "uk-UA",
     "age": "old",
     "gender": "male",
@@ -274,7 +284,7 @@
   {
     "id": "2OXYbN1uGomXXJtv9Dq6",
     "name": "Mariya Maro - Educational and Harmonious",
-    "description": "A unique Ukrainian female voice: warm, rich, and versatile, perfect for audiobooks, ads, and documentaries. Blending emotional depth with clarity, it adapts seamlessly to various projects—from engaging advertisements and immersive audiobooks to compelling documentaries and educational content.",
+    "description": "A unique Ukrainian female voice: warm, rich, and versatile, perfect for audiobooks, ads, and documentaries. Blending emotional depth with clarity, it adapts seamlessly to various projectsâ€”from engaging advertisements and immersive audiobooks to compelling documentaries and educational content.",
     "locale": "uk-UA",
     "age": "middle_aged",
     "gender": "female",
@@ -386,7 +396,7 @@
   {
     "id": "4m9JlYe3SXVOj4qPhtRN",
     "name": "Veselyna - Bold, Strong & Confident",
-    "description": "A bold and strict Ukrainian female voice with commanding presence — perfect for social media voiceover, advertising, game bosses/villains, and dramatic narration.",
+    "description": "A bold and strict Ukrainian female voice with commanding presence â€” perfect for social media voiceover, advertising, game bosses/villains, and dramatic narration.",
     "locale": "uk-UA",
     "age": "young",
     "gender": "female",

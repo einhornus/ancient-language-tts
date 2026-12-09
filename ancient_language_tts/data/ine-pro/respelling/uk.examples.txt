@@ -2,9 +2,9 @@
 
 *méh₂tēr → ˈmaχ.teːr → ма́хтер
 
-*bʰréh₂tēr → ˈbʱraχ.teːr → бгра́хтер
+*bʰréh₂tēr → ˈbʱraχ.teːr → бра́хтер
 
-*dʰugh₂tḗr → dʱu.gəχˈteːr → дгуґихте́р
+*dʰugh₂tḗr → dʱu.gəχˈteːr → дуґихте́р
 
 *h₁ésti → ˈʔes.ti → е́сті
 
@@ -24,23 +24,23 @@
 
 *ḱwṓ → ˈkʲwoː → кво́
 
-*ǵénh₁tōr → ˈgʲe.nəʔ.toːr → ґє́нитор
+*ǵénh₁tōr → ˈgʲe.nəʔ.toːr → ґе́нитор
 
-*dʰeh₁- → ˈdʱeʔ → дге́
+*dʰeh₁- → ˈdʱeʔ → де́
 
 *steh₂- → ˈstaχ → ста́х
 
 *deh₃- → ˈdoɣʷ → до́г
 
-*gʷʰen- → ˈgʷʱen → ґгве́н
+*gʷʰen- → ˈgʷʱen → ґве́н
 
-*bʰéreti → ˈbʱe.re.ti → бге́реті
+*bʰéreti → ˈbʱe.re.ti → бе́реті
 
 *wĺ̥kʷos → ˈwl̩.kʷos → ви́лквос
 
-*ḱm̥tóm → kʲm̩ˈtom → кімто́м
+*ḱm̥tóm → kʲm̩ˈtom → кимто́м
 
-*déḱm̥ → ˈde.kʲm̩ → де́кім
+*déḱm̥ → ˈde.kʲm̩ → де́ким
 
 *septḿ̥ → sepˈtm̩ → септи́м
 
@@ -52,13 +52,13 @@
 
 *h₁nómn̥ → əʔˈno.mn̩ → ино́мин
 
-*ǵʰéyōm → ˈgʲʱe.joːm → ґгє́йом
+*ǵʰéyōm → ˈgʲʱe.joːm → ґе́йом
 
-*dʰéǵʰōm → ˈdʱe.gʲʱoːm → дге́ґгьом
+*dʰéǵʰōm → ˈdʱe.gʲʱoːm → де́ґом
 
-*h₂ŕ̥tḱos → ˈχr̩t.kʲos → хи́рткьос
+*h₂ŕ̥tḱos → ˈχr̩t.kʲos → хи́рткос
 
-*sneygʷʰ- → ˈsnei̯gʷʱ → сне́йґгв
+*sneygʷʰ- → ˈsnei̯gʷʱ → сне́йґв
 
 *nókʷts → ˈnokʷts → но́квтс
 
@@ -74,20 +74,20 @@
 
 *dwóh₁ → ˈdwoʔ → дво́
 
-*h₁rowdʰós → əʔ.rou̯ˈdʱos → ировдго́с
+*h₁rowdʰós → əʔ.rou̯ˈdʱos → ировдо́с
 
-*méǵh₂s → ˈme.gʲəχs → ме́ґіхс
+*méǵh₂s → ˈme.gʲəχs → ме́ґихс
 
-*dʰuh₂mós → dʱuχˈmos → дгухмо́с
+*dʰuh₂mós → dʱuχˈmos → духмо́с
 
 *gʷṓws → ˈgʷoːu̯s → ґво́вс
 
-*ḱunés → kʲuˈnes → кюне́с
+*ḱunés → kʲuˈnes → куне́с
 
-*dʰǵʰyés → ˈdʱgʲʱjes → дгґг’є́с
+*dʰǵʰyés → ˈdʱgʲʱjes → дґ’є́с
 
 H₂ówis h₁yosméy h₂wl̥h₁néh₂ ne h₁ést, só h₁éḱwoms dérḱt. → ˈχo.wis əʔ.josˈmei̯ əχ.wl̩ʔˈnaχ ne ˈʔest, ˈso ˈʔekʲ.woms ˈderkʲt. → Хо́віс ийосме́й ихвилна́х не е́ст, со́ е́квомс де́ркт.
 
-Só gʷr̥h₂úm wóǵʰom wéǵʰet. → ˈso gʷr̩ˈχum ˈwo.gʲʱom ˈwe.gʲʱet. → Со́ ґвирху́м во́ґгьом ве́ґгєт.
+Só gʷr̥h₂úm wóǵʰom wéǵʰet. → ˈso gʷr̩ˈχum ˈwo.gʲʱom ˈwe.gʲʱet. → Со́ ґвирху́м во́ґом ве́ґет.
 
 Óynos, dwóh₁, tréyes, kʷetwóres, pénkʷe. → ˈoi̯.nos, ˈdwoʔ, ˈtre.jes, kʷetˈwo.res, ˈpeŋ.kʷe. → О́йнос, дво́, тре́єс, кветво́рес, пе́нкве.
