@@ -17,11 +17,22 @@ VOWELS = frozenset({
     "æi", "au", "ɔu", "iu", "ɛu", "ɔi",
 })
 
+DIPHTHONGS = frozenset({"æi", "au", "ɔu", "iu", "ɛu", "ɔi"})
+# Vowels an IPA line may use outside the rules' own set (data/enm/phonemes.json):
+# hiatus /i/ (skwiˈɛr, liˈuːn), /u/, and a lone /æ/.
+VOWELS = VOWELS | {"i", "u", "æ"}
+
 _PHONES = tuple(VOWELS) + (
-    "tʃ", "dʒ", "p", "b", "t", "d", "k", "g", "f", "v", "θ", "ð", "s", "z", "ʃ",
+    "tʃ", "dʒ", "p", "b", "t", "d", "k", "g", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ",
     "ç", "x", "h", "m", "n", "ŋ", "l", "r", "j", "w", "ʍ",
 )
-_PHONE_RE = re.compile("|".join(re.escape(p) for p in sorted(_PHONES, key=len, reverse=True)))
+# A diphthong never takes a length mark: iuː is /i/ + /uː/.
+_PHONE_RE = re.compile("|".join(
+    re.escape(p) + ("(?!ː)" if p in DIPHTHONGS else "")
+    for p in sorted(_PHONES, key=len, reverse=True)
+))
+# A word of the source text, as `ipa.analyze` cuts it.
+SOURCE_WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
 
 PAUSES = frozenset(",!?.")
 
@@ -35,6 +46,7 @@ class Syllable:
 @dataclass(frozen=True)
 class Word:
     syllables: tuple[Syllable, ...]
+    capital: bool | None = None  # begins with a capital in the source; None: unknown
 
     def stress_index(self) -> int | None:
         for i, syl in enumerate(self.syllables):
@@ -124,7 +136,10 @@ def render(items: list[Item], spell: Callable[[Word], str], capitalize: bool = T
         text = spell(item)
         if not text:
             continue
-        if capitalize and sentence:
+        if capitalize and item.capital is not None:
+            if item.capital:
+                text = text[0].upper() + text[1:]
+        elif capitalize and sentence:
             text = text[0].upper() + text[1:]
         sentence = False
         out += [text, " "]
@@ -134,3 +149,18 @@ def render(items: list[Item], spell: Callable[[Word], str], capitalize: bool = T
 def flat(word: Word) -> list[tuple[str, int]]:
     """Every phone of a word with the index of its syllable."""
     return [(ph, si) for si, syl in enumerate(word.syllables) for ph in syl.phones]
+
+
+def with_capitals(items: list[Item], text: str | None) -> list[Item]:
+    """Mark each word with the case of its word in the source `text`.
+
+    Left unmarked (capitalize at sentence starts) when there is no text, or
+    when text and IPA do not have the same number of words.
+    """
+    if not text:
+        return items
+    words = SOURCE_WORD.findall(text)
+    if len(words) != sum(1 for item in items if isinstance(item, Word)):
+        return items
+    caps = iter(w[:1].isupper() for w in words)
+    return [Word(it.syllables, next(caps)) if isinstance(it, Word) else it for it in items]

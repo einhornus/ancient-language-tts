@@ -1,16 +1,18 @@
 """Proto-Slavic IPA → Ukrainian respelling, by rule.
 
-Implements `data/sla-pro/respelling/uk.txt`: lowercase Cyrillic with a
-combining acute (U+0301) after the vowel letter of each stressed syllable,
-ґ for [g], я for [æ], the nasal vowels as vowel + н/м, jers as и/у (і after
-a palatal), the glide j folded into я є ю ї, and the palatals marked by the
-following letter or ь.
+Implements `data/sla-pro/respelling/uk.txt`: Cyrillic with a combining
+acute (U+0301) after the vowel letter of each stressed syllable, ґ for [g],
+е for [æ], the nasal vowels as the oral vowel alone, the jers as і / у, the
+glide j folded into я є ю ї, the palatals marked by the following letter or
+ь, and the capitals of the original text when it is given.
 """
 
 from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass
+
+from .spelling import source_capitals
 
 ACUTE = "́"
 _CYR_VOWELS = frozenset("аеиіоуяєюї")
@@ -28,24 +30,23 @@ _CONSONANTS = {
     "p": "п", "b": "б", "t": "т", "d": "д", "k": "к", "g": "ґ", "ɡ": "ґ",
     "s": "с", "z": "з", "x": "х", "f": "ф", "ʃ": "ш", "ʒ": "ж",
     "tʃ": "ч", "ts": "ц", "dz": "дз", "dʒ": "дж",
-    "m": "м", "n": "н", "ŋ": "н", "l": "л", "r": "р", "w": "в", "v": "в",
+    "m": "м", "n": "н", "ŋ": "н", "l": "л", "r": "р", "ʋ": "в", "w": "в", "v": "в",
 }
 _PALATAL = {"lʲ": "л", "nʲ": "н", "rʲ": "р", "tʲ": "т", "dʲ": "д", "sʲ": "с"}
-_LABIALS = frozenset({"p", "b", "m"})
 
-# Vowel spellings: plain, after j, after a palatal. "N" is the nasal letter.
+# Vowel spellings: plain, after j, after a palatal.
 _PLAIN = {
-    "i": "і", "ɨ": "и", "ɪ": "и", "e": "е", "æ": "я", "ɑ": "а",
-    "o": "о", "u": "у", "ʊ": "у", "ẽ": "еN", "õ": "оN",
+    "i": "і", "ɨ": "и", "ɪ": "і", "e": "е", "æ": "е", "ɑ": "а",
+    "o": "о", "u": "у", "ʊ": "у", "ẽ": "е", "õ": "о",
     "r̩": "ир", "l̩": "ил",
 }
 _AFTER_J = {
-    "ɑ": "я", "æ": "я", "e": "є", "i": "ї", "u": "ю", "ʊ": "ю",
-    "o": "йо", "ɪ": "йи", "ɨ": "йи", "ẽ": "єN", "õ": "йоN",
+    "ɑ": "я", "æ": "я", "e": "є", "i": "ї", "ɪ": "ї", "u": "ю", "ʊ": "ю",
+    "o": "йо", "ɨ": "йи", "ẽ": "є", "õ": "йо",
 }
 _AFTER_PALATAL = {
     "ɑ": "я", "æ": "я", "e": "є", "u": "ю", "ʊ": "ю", "o": "ьо",
-    "i": "і", "ɪ": "і", "ɨ": "і", "ẽ": "єN", "õ": "ьоN",
+    "i": "і", "ɪ": "і", "ɨ": "і", "ẽ": "є", "õ": "ьо",
 }
 _SOFT_INITIAL = frozenset("яєюї")
 
@@ -57,8 +58,12 @@ class _Seg:
     syllable: int
 
 
-def respell(ipa: str) -> str:
-    """Respell a Proto-Slavic IPA line as Ukrainian."""
+def respell(ipa: str, text: str | None = None) -> str:
+    """Respell a Proto-Slavic IPA line as Ukrainian.
+
+    With `text`, the Proto-Slavic line, each word keeps the capital of its
+    word there (the spec keeps the capitalization of the original).
+    """
     words: list[str] = []
     sentence = False
     for token in ipa.split():
@@ -72,14 +77,23 @@ def respell(ipa: str) -> str:
             words.append(spelled + marks)
         else:
             words[-1] += marks
-    return capitalize(words, sentence)
+    capitals = source_capitals(text) if text else None
+    return capitalize(words, sentence, capitals)
 
 
-def capitalize(words: list[str], sentence: bool) -> str:
-    """Join words; capitalize each sentence start when the line is a sentence.
+def capitalize(words: list[str], sentence: bool,
+               capitals: list[bool] | None = None) -> str:
+    """Join words and capitalize them.
 
-    A lone citation form (no . ! ?) stays lowercase, as in the examples.
+    With `capitals` (one flag per word, from the original text) a word is
+    capitalized exactly where the original has a capital. Without it, each
+    sentence start is capitalized when the line is a sentence, and a lone
+    citation form (no . ! ?) stays lowercase, as in the examples.
     """
+    if capitals is not None and len(capitals) == len(words):
+        return unicodedata.normalize("NFC", " ".join(
+            w[0].upper() + w[1:] if cap and w else w
+            for w, cap in zip(words, capitals)))
     out: list[str] = []
     start = sentence
     for w in words:
@@ -174,12 +188,9 @@ def _vowel(seg: _Seg, prev: _Seg | None, nxt: _Seg | None) -> str:
         text = _AFTER_J[seg.ph]
     elif prev is not None and prev.ph in _PALATAL and seg.ph in _AFTER_PALATAL:
         text = _AFTER_PALATAL[seg.ph]
-    elif seg.ph == "æ" and (prev is None or prev.nucleus):
-        text = "е"  # at the start of a word or after a vowel
     else:
         text = _PLAIN[seg.ph]
-    nasal = "м" if nxt is not None and nxt.ph in _LABIALS else "н"
-    return text.replace("N", nasal)
+    return text
 
 
 def _stress(text: str) -> str:

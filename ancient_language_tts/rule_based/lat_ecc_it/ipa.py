@@ -10,9 +10,16 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-# Unstressed monosyllables (prepositions / conjunctions).
+# Unstressed monosyllables: the prepositions and conjunctions ("in, ad, ab,
+# ex, dē, cum, et, sed, sī, ut, nē" are the spec's examples), and quam.
 _CLITIC_WORDS = frozenset({
-    "in", "ad", "ab", "ex", "de", "cum", "et", "sed", "si", "ut", "ne", "quam",
+    # prepositions
+    "a", "ab", "abs", "ad", "cis", "cum", "de", "e", "ex", "in", "ob", "per",
+    "prae", "pro", "sub", "trans",
+    # conjunctions
+    "ac", "an", "at", "aut", "dum", "et", "nam", "ne", "nec", "neu", "ni",
+    "quom", "sed", "seu", "si", "sin", "ut", "vel",
+    "quam",
 })
 
 # Fixed words that look like enclitic forms but take normal stress.
@@ -31,6 +38,7 @@ _EI_DIPHTHONG = frozenset({"ei", "hei", "dein", "deinde", "deinceps"})
 _J_BETWEEN = (
     "maior", "maioris", "maiorem", "maiores", "maiorum", "maioribus",
     "peior", "peioris", "peiorem", "peiores", "peiorum", "peioribus",
+    "maius", "peius", "maiest",
     "eius", "cuius", "huius", "troia", "troiae", "troiam",
 )
 
@@ -38,6 +46,19 @@ _J_BETWEEN = (
 _J_STEMS = (
     "iung", "iunx", "iunct", "iur", "iac", "ieci", "iect", "iuven", "iuv",
 )
+
+# Prefixes whose b stays in the coda before l or r (obruō [ˈɔb.ru.ɔ]).
+_B_PREFIXES = frozenset({"ab", "ob", "sub"})
+
+# Prefixes of the compounds of iaciō written with one i: con-iciō
+# [kɔnˈji.tʃi.ɔ], ab-iciō, dē-iciō, ē-iciō, in-iciō, ob-iciō, prō-iciō …
+_IACIO_PREFIXES = (
+    "ab", "ad", "con", "de", "dis", "e", "in", "inter", "ob", "per", "pro",
+    "re", "sub", "super", "trans",
+)
+
+# u before a vowel is [v] in these stems (suāvis [ˈsva.vis]).
+_SU_STEMS = ("suad", "suas", "suav", "suau", "suesc", "suet", "suev", "sueu")
 
 # Final-stress contracted forms.
 _FINAL_STRESS = frozenset({"illic", "adhuc", "istic", "illuc", "illac", "istic"})
@@ -60,7 +81,21 @@ _ONSET_CLUSTER = frozenset({"p", "t", "k", "b", "d", "g", "f"})
 _LIQUIDS = frozenset({"l", "r"})
 
 _PAUSE_KEEP = frozenset(",!?")
-_WORD_RE = re.compile(r"[A-Za-zĀāĒēĪīŌōŪūȲȳÆæŒœŸÿÄäËëÏïÖöÜü]+|[^\s]", re.UNICODE)
+_WORD_RE = re.compile(r"[^\W\d_]+|[^\s]", re.UNICODE)
+
+# Combining marks kept by `normalize`: the macron (weight) and the diaeresis
+# (hiatus). Breves, acutes and other marks of an edition are dropped.
+_KEPT_MARKS = frozenset({"\u0304", "\u0308"})
+
+
+def normalize(text: str) -> str:
+    """NFC text with only macrons and diaeresis left as diacritics."""
+    decomposed = unicodedata.normalize("NFD", text)
+    kept = "".join(
+        ch for ch in decomposed
+        if not unicodedata.combining(ch) or ch in _KEPT_MARKS
+    )
+    return unicodedata.normalize("NFC", kept)
 
 _LONG_MAP = str.maketrans({
     "ā": "a", "ē": "e", "ī": "i", "ō": "o", "ū": "u", "ȳ": "y",
@@ -84,7 +119,7 @@ class Seg:
 
 def to_ipa(text: str) -> str:
     """Transcribe Ecclesiastical Latin `text` into IPA."""
-    cleaned = text.strip()
+    cleaned = normalize(text).strip()
     if not cleaned:
         return ""
     out: list[str] = []
@@ -110,7 +145,7 @@ def _word_ipa(raw: str) -> str:
     lower = folded.lower()
     bare = _bare(lower)
     long_mask = _long_mask(surface)
-    graphemes = _graphemes(lower)
+    graphemes = _graphemes(lower, long_mask)
     segs = _lengthen(_segments(graphemes, bare, long_mask))
     if not segs:
         return ""
@@ -169,7 +204,7 @@ def _bare(surface: str) -> str:
     return "".join(out)
 
 
-def _graphemes(lower: str) -> list[str]:
+def _graphemes(lower: str, long_mask: list[bool] | None = None) -> list[str]:
     """Split the bare lowercase form into digraph-aware letters."""
     s = _bare(lower) if any(c in lower for c in "āēīōūȳæœĀĒĪŌŪȲÆŒ") else lower.translate(_LONG_MAP).lower()
     # lower may already be folded; ensure æ/œ gone.
@@ -191,7 +226,9 @@ def _graphemes(lower: str) -> list[str]:
             continue
         if s[i:i + 2] in ("ae", "oe", "au", "eu", "ei", "ch", "ph", "th", "rh", "qu", "gn", "sc", "xc", "bs", "bt"):
             # Most digraphs are decided later; keep letters separate except ae/oe.
-            if s[i:i + 2] in ("ae", "oe"):
+            # A macron on the e (poēta, aēr) marks two vowels in hiatus.
+            second_long = bool(long_mask) and i + 1 < len(long_mask) and long_mask[i + 1]
+            if s[i:i + 2] in ("ae", "oe") and not second_long:
                 out.append(s[i:i + 2])
                 i += 2
                 continue
@@ -239,11 +276,11 @@ def _segments(graphemes: list[str], bare: str, long_mask: list[bool]) -> list[Se
             segs.append(Seg("ɛ", "v", True))
             i += 1
             continue
-        if g == "a" and nxt == "u":
+        if g == "a" and nxt == "u" and not _vowel_letter(graphemes[i + 2] if i + 2 < len(graphemes) else ""):
             segs.append(Seg("au", "d", True))
             i += 2
             continue
-        if g == "e" and nxt == "u" and _eu_diphthong(s):
+        if g == "e" and nxt == "u" and _eu_diphthong(s, graphemes, i) and not _vowel_letter(graphemes[i + 2] if i + 2 < len(graphemes) else ""):
             segs.append(Seg("ɛu", "d", True))
             i += 2
             continue
@@ -319,7 +356,9 @@ def _segments(graphemes: list[str], bare: str, long_mask: list[bool]) -> list[Se
         if g == "x":
             segs.append(Seg("k", "c"))
             segs.append(Seg("s", "c"))
-            i += 1
+            # The s of x absorbs a written s after it (exspectō [ɛksˈpɛk.tɔ]),
+            # as in word-initial exs- + vowel.
+            i += 2 if nxt == "s" else 1
             continue
 
         if g == "t" and nxt == "i":
@@ -346,6 +385,11 @@ def _segments(graphemes: list[str], bare: str, long_mask: list[bool]) -> list[Se
         if g == "h":
             if _h_as_k(s):
                 segs.append(Seg("k", "c"))
+            elif segs and segs[-1].kind == "c" and prev not in ("c", "p", "t", "r", "x") and nxt and (nxt[0] in _VOWEL_LETTERS or nxt in ("ae", "oe")):
+                # A silent h after a consonant marks a prefix boundary:
+                # adhūc [adˈuk], inhūmānus, abhorreō. The consonant closes
+                # the syllable before it.
+                segs.append(Seg("", "b"))
             i += 1
             continue
 
@@ -399,6 +443,11 @@ def _segments(graphemes: list[str], bare: str, long_mask: list[bool]) -> list[Se
             segs.append(Seg("j", "c"))
             i += 1
             continue
+        if g == "i" and _iacio_compound(graphemes, i):
+            segs.append(Seg("j", "c"))
+            segs.append(Seg("i", "v", longs[i] if i < len(longs) else False))
+            i += 1
+            continue
         if g == "i" and _i_is_j(graphemes, i, s):
             segs.append(Seg("j", "c"))
             i += 1
@@ -437,6 +486,8 @@ def _segments(graphemes: list[str], bare: str, long_mask: list[bool]) -> list[Se
 
         if g in "pbtdfsmnlr":
             segs.append(Seg(g, "c"))
+            if g == "b" and nxt in ("l", "r") and "".join(graphemes[:i + 1]) in _B_PREFIXES:
+                segs.append(Seg("", "b"))  # prefix boundary: ob.ru.ɔ
             i += 1
             continue
 
@@ -496,10 +547,31 @@ def _align_longs(graphemes: list[str], long_mask: list[bool], bare: str) -> list
     return longs
 
 
-def _eu_diphthong(word: str) -> bool:
+def _eu_diphthong(word: str, graphemes: list[str], i: int) -> bool:
+    """True when e, u at `i` is the diphthong [ɛu].
+
+    The listed words, and the Greek words (Eurōpa, Orpheus, Eucharistia,
+    Teucer, Deuteronomium): there eu stands before a consonant inside the
+    stem. Where a stem meets an ending the two vowels stay apart: the ending
+    begins with u and leaves no vowel after it (meus, deum, eunt, aureus),
+    or is the -nt- / -nd- of eō (euntēs, eundem).
+    """
     if word in _EU_DIPHTHONG:
         return True
-    return any(word.startswith(stem) for stem in ("europ", "orphe", "neut"))
+    if any(word.startswith(stem) for stem in ("europ", "orphe", "neut")):
+        return True
+    if i >= 1 and graphemes[i - 1] == "h" and i >= 2 and graphemes[i - 2] in ("p", "t"):
+        return True  # Greek -pheus, -theus (Prometheus)
+    rest = "".join(graphemes[i + 2:])
+    for enclitic in ("que", "ve", "ne"):
+        if rest.endswith(enclitic) and len(rest) > len(enclitic):
+            rest = rest[: -len(enclitic)]
+            break
+    if not rest or rest[0] in _VOWEL_LETTERS:
+        return False
+    if not any(ch in _VOWEL_LETTERS for ch in rest):
+        return False  # meus, deum, eunt
+    return not rest.startswith(("nt", "nd"))
 
 
 def _h_as_k(word: str) -> bool:
@@ -532,19 +604,44 @@ def _i_is_j(graphemes: list[str], i: int, word: str) -> bool:
     return False
 
 
+def _iacio_compound(graphemes: list[str], i: int) -> bool:
+    """True at the i of a compound of iaciō written with one i (coniciō).
+
+    The prefix is followed by i, c, and then the front vowel of the ending
+    (-iciō, -icis, -icit, -icere, -ice), so c is soft.
+    """
+    head = "".join(graphemes[:i])
+    if head not in _IACIO_PREFIXES:
+        return False
+    rest = graphemes[i + 1:i + 3]
+    return len(rest) == 2 and rest[0] == "c" and rest[1] in ("i", "e")
+
+
 def _u_is_consonant(graphemes: list[str], i: int, word: str) -> bool:
-    # suadeo, suavis, suesco and derivatives: u after s before a vowel → v
-    if i >= 1 and graphemes[i - 1] == "s":
-        nxt = graphemes[i + 1] if i + 1 < len(graphemes) else ""
-        if nxt and (nxt[0] in _VOWEL_LETTERS or nxt in ("ae", "oe")):
-            stem = word[i - 1:]
-            if stem.startswith(("sua", "sue", "sui", "suo")) and not word in (
-                "suus", "sua", "suum", "sui", "suo", "suis", "suorum", "suarum",
-            ):
-                # suus keeps vocalic u; suavis etc. have consonantal.
-                if word.startswith(("suav", "suad", "suesc", "suet")):
-                    return True
-    return False
+    """True when the letter u at `i` is the consonant [v]."""
+    nxt = graphemes[i + 1] if i + 1 < len(graphemes) else ""
+    if not _vowel_letter(nxt):
+        return False
+    prev = graphemes[i - 1] if i else ""
+    # suādeō, suāvis, suēscō and their derivatives (persuādeō, cōnsuētūdō).
+    if prev == "s" and word[i - 1:].startswith(_SU_STEMS):
+        return True
+    # An edition that prints u for v (uīuō, nouus): u before a vowel at the
+    # start of a word or between vowels is the consonant.
+    if i == 0:
+        return True
+    return _vowel_letter(prev) and not _u_glide_before(graphemes, i - 1)
+
+
+def _u_glide_before(graphemes: list[str], k: int) -> bool:
+    """True when the u at `k` is the glide of qu / ngu, not a vowel."""
+    if k < 1 or graphemes[k] != "u":
+        return False
+    return graphemes[k - 1] == "q" or (graphemes[k - 1] == "g" and k >= 2 and graphemes[k - 2] == "n")
+
+
+def _vowel_letter(g: str) -> bool:
+    return bool(g) and (g[0] in _VOWEL_LETTERS or g in ("ae", "oe"))
 
 
 def _syllabify(segs: list[Seg]) -> list[list[Seg]]:
@@ -575,6 +672,9 @@ def _coda_onset(between: list[Seg]) -> int:
     n = len(between)
     if n == 0:
         return 0
+    for k, seg in enumerate(between):
+        if seg.kind == "b":
+            return k
     if n == 1:
         return 0  # single consonant with following vowel
     # mute/f + liquid stay together as onset
@@ -622,7 +722,8 @@ def _stress_index(syllables: list[list[Seg]], bare: str) -> int | None:
         return None
     if bare in _CLITIC_WORDS:
         return None
-    if bare in _FINAL_STRESS:
+    if bare in _FINAL_STRESS or (n > 1 and bare.endswith("duc")):
+        # adhūc, illīc; the imperatives addūc, ēdūc, prōdūc (for -dūce)
         return n - 1
     if bare not in _FAKE_ENCLITIC and _has_enclitic(bare):
         return max(0, n - 2)

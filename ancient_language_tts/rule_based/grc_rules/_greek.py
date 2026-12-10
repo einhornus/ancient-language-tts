@@ -76,6 +76,7 @@ class Word:
     units: list[Unit]
     stress: int | None  # index into `units` of the stressed vowel
     elided: bool = False
+    capital: bool = False  # the source word begins with a capital
 
 
 # --- tokens ---------------------------------------------------------------
@@ -116,9 +117,21 @@ def tokenize(text: str) -> list[Word | str]:
             continue
         chunk, elided = item
         word = _read_word(chunk, elided, polytonic)
-        if word is not None:
-            out.append(word)
+        if word is None:
+            continue
+        # καθ’ ἡμέραν, ἐφ’ ἡμῖν, οὐχ ὁ: the aspirate written before the
+        # next word is that word's rough breathing, moved onto the stop.
+        if out and isinstance(out[-1], Word) and _ends_in_aspirate(out[-1]):
+            first = next((u for u in word.units if u.kind != "b"), None)
+            if first is not None and first.kind == "v":
+                first.rough = False
+        out.append(word)
     return out
+
+
+def _ends_in_aspirate(word: Word) -> bool:
+    last = next((u for u in reversed(word.units) if u.kind != "b"), None)
+    return last is not None and last.kind == "c" and last.text in ("φ", "θ", "χ")
 
 
 def join(pieces: list[tuple[str, str]]) -> str:
@@ -158,6 +171,8 @@ def _read_word(chunk: str, elided: bool, polytonic: bool) -> Word | None:
     if not units:
         return None
     key = "".join(u.text for u in units if u.kind != "b")
+    if not polytonic and not latin:
+        _monotonic_breathing(units, key)
     # ἐκ- before λ or ρ is a prefix: ἐκ-λέγομαι, ἐκ-ρέω.
     if (
         len(units) > 2
@@ -166,7 +181,8 @@ def _read_word(chunk: str, elided: bool, polytonic: bool) -> Word | None:
         and units[2].text in ("λ", "ρ")
     ):
         units.insert(2, Unit("b", ""))
-    return Word(units, _stress(units, key, elided, polytonic), elided)
+    capital = chunk[:1].isupper()
+    return Word(units, _stress(units, key, elided, polytonic), elided, capital)
 
 
 def _units(letters: list[tuple[str, set[str]]]) -> list[Unit]:
@@ -210,12 +226,29 @@ def _units(letters: list[tuple[str, set[str]]]) -> list[Unit]:
     return units
 
 
+# Monotonic spelling writes no breathings. Two of them are known without a
+# dictionary: every word-initial υ has the rough breathing (ὑπό, υἱός), and
+# so have the unaccented article forms ὁ ἡ οἱ αἱ and ὡς.
+_ROUGH_WORDS = frozenset({"ο", "η", "οι", "αι", "ωσ"})
+
+
+def _monotonic_breathing(units: list[Unit], key: str) -> None:
+    first = units[0]
+    if first.kind != "v":
+        return
+    if first.text.startswith("υ") or (key in _ROUGH_WORDS and not first.accent):
+        first.rough = True
+
+
 def _stress(units: list[Unit], key: str, elided: bool, polytonic: bool) -> int | None:
-    if elided:
-        return None
     vowels = [i for i, u in enumerate(units) if u.kind == "v"]
     if not vowels:
         return None
+    if elided:
+        # ἔπειτ’ keeps its written accent; δι’ κατ’ ἀλλ’ have none.
+        if len(vowels) < 2:
+            return None
+        return next((i for i in vowels if units[i].accent), None)
     # The first written accent is the word's own; a second one comes from
     # a following enclitic (ὄνομά σου).
     accented = next((i for i in vowels if units[i].accent), None)

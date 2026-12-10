@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from .ipa import ipa_syllables, split_ipa_line
+from .ipa import ipa_syllables, source_capitals, split_ipa_line
 
 _VOWELS = {
     "ɑ": "a", "ɑː": "a", "ɑːː": "a",
@@ -36,6 +36,8 @@ _CONS = {
     "gʷ": "gv", "ɣʷ": "gv", "w": "v", "j": "j",
 }
 
+_INITIAL = {"x": "h", "xʷ": "hv"}
+
 # Geminates (same consonant either side of a syllable break).
 _GEMINATE = {
     "m": "mm", "s": "ss", "r": "rr", "d": "dd", "g": "gg", "b": "bb",
@@ -47,16 +49,22 @@ _GEMINATE = {
 _NN_AFTER = ("a", "e", "i", "o")
 
 
-def respell(ipa: str) -> str:
+def respell(ipa: str, text: str | None = None) -> str:
     """Respell a Proto-Germanic IPA line in Icelandic orthography."""
     out: list[str] = []
     sentence = True
-    for word, mark in split_ipa_line(ipa):
+    pairs = split_ipa_line(ipa)
+    capitals = source_capitals(text, pairs)
+    index = 0
+    for word, mark in pairs:
         if word:
             syllables, stress = ipa_syllables(word)
             spelled = spell(syllables, stress)
+            capital = capitals[index] if capitals is not None else sentence
+            index += 1
+            sentence = False
             if spelled:
-                if sentence:
+                if capital:
                     spelled = spelled[0].upper() + spelled[1:]
                     sentence = False
                 out.append(spelled)
@@ -101,6 +109,9 @@ def _spell_flat(syllables: list[list[str]]) -> str:
                 out.append(_GEMINATE.get(p, _CONS.get(p, "")))
             i += 2
             continue
-        out.append(_CONS.get(p, ""))
+        if i == 0 and p in _INITIAL:
+            out.append(_INITIAL[p])  # /x/ /xʷ/ at the start of a word
+        else:
+            out.append(_CONS.get(p, ""))
         i += 1
     return "".join(out)

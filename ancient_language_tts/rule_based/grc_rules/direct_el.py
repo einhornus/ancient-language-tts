@@ -2,7 +2,8 @@
 
 No IPA. The letters go straight to the spelling that `respell_el` gives
 for the first-century sounds: η αι → ε, ει υ οι υι → ι, ω → ο, φ θ χ →
-π τ κ, δ → ντ, αυ ευ ηυ → αβ/αφ εβ/εφ, no breathing, no geminates.
+π τ κ, δ → ντ, αυ ευ ηυ → αβ/αφ εβ/εφ, rough breathing → χ, no
+geminates, and the source's capitals.
 """
 
 from __future__ import annotations
@@ -27,17 +28,14 @@ _SIBILANT_VOICERS = frozenset("βγδμνλρ")
 def to_modern_greek(text: str) -> str:
     """Respell Koine Greek `text` as Modern Greek, with no IPA step."""
     pieces: list[tuple[str, str]] = []
-    sentence = True
     for item in tokenize(text):
         if isinstance(item, str):
             mark = ";" if item == "?" else item
             pieces.append(("p", mark))
-            sentence = sentence or mark in ".!;"
             continue
         spelled = word_el(item)
-        if spelled and sentence:
+        if spelled and item.capital:
             spelled = spelled[0].upper() + spelled[1:]
-            sentence = False
         pieces.append(("w", spelled))
     return join(pieces)
 
@@ -57,6 +55,9 @@ def word_el(word: Word) -> str:
     for i, u in enumerate(units):
         nxt = _next(units, i)
         if u.kind == "v":
+            if u.rough:
+                out.append("χ")  # the rough breathing [h]
+                prev_vowel = ""
             spelled = _VOWELS[u.text]
             if spelled == "ι" and prev_vowel and prev_vowel[-1] in DIAERESIS_AFTER:
                 spelled = "ϊ"

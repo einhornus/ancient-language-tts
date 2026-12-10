@@ -22,7 +22,8 @@ def _w(text: str) -> frozenset[str]:
 FUNCTION = _w("""
 the a an of to in on at by with for from through and or but nor that if as
 my thy his her our your their its i thou thee he she it we you me him us them
-ye mine thine
+ye mine thine than
+in't on't to't for't of't
 """)
 
 # Auxiliaries: unstressed before another verb, stressed as the main verb.
@@ -39,18 +40,18 @@ of to in on at by with for from through such each every both what
 LEX: dict[str, str] = {
     # function words
     "the": "ðə", "a": "ə", "an": "ən", "to": "tə", "of": "ɔv", "in": "ɪn",
-    "on": "ɔn", "at": "at", "by": "bəɪ", "with": "wɪθ", "for": "fɔːr",
+    "on": "ɔn", "at": "at", "by": "bəɪ", "with": "wɪθ", "for": "fɔr",
     "from": "frɔm", "through": "θruː", "and": "and", "or": "ɔr", "but": "bʊt",
-    "nor": "nɔːr", "that": "ðat", "if": "ɪf", "as": "az", "my": "məɪ",
-    "thy": "ðəɪ", "his": "hɪz", "her": "hər", "our": "əʊr", "your": "joːr",
+    "nor": "nɔr", "that": "ðat", "if": "ɪf", "as": "az", "my": "məɪ",
+    "thy": "ðəɪ", "his": "hɪz", "her": "hɛr", "our": "əʊr", "your": "jɪur", "yours": "jɪurz", "you're": "jɪur",
     "their": "ðeːr", "its": "ɪts", "i": "əɪ", "thou": "ðəʊ", "thee": "ðiː",
-    "he": "hiː", "she": "ʃiː", "it": "ɪt", "we": "wiː", "you": "juː",
+    "he": "hiː", "she": "ʃiː", "it": "ɪt", "we": "wiː", "you": "jʊ",
     "me": "miː", "him": "hɪm", "us": "ʊs", "them": "ðɛm", "ye": "jiː",
     "mine": "məɪn", "thine": "ðəɪn",
     "shall": "ʃal", "will": "wɪl", "do": "duː", "did": "dɪd", "doth": "dʊθ",
-    "have": "hav", "hath": "haθ", "can": "kan", "may": "meː", "must": "mʊst",
+    "have": "hav", "hath": "haθ", "can": "kan", "may": "mɛː", "must": "mʊst",
     # irregular content words
-    "is": "ɪz", "are": "ar", "was": "waz", "were": "wər", "been": "biːn",
+    "is": "ɪz", "has": "haz", "go": "goː", "are": "ar", "was": "waz", "were": "wɛr", "been": "biːn",
     "be": "biː", "does": "dʊz", "dost": "dʊst", "doest": "ˈduː.ɪst",
     "one": "wʊn", "once": "wʊns", "two": "tuː", "who": "huː", "whom": "huːm",
     "whose": "huːz", "whole": "hoːl", "there": "ðeːr", "where": "ʍeːr",
@@ -66,9 +67,9 @@ LEX: dict[str, str] = {
     "sure": "ʃuːr", "sugar": "ˈʃʊ.gər", "salmon": "ˈsa.mən", "psalm": "sam",
     "upon": "əˈpɔn", "unto": "ˈʊn.tuː", "into": "ˈɪn.tuː",
     "within": "wɪˈðɪn", "without": "wɪˈðəʊt", "indeed": "ɪnˈdiːd",
-    "always": "ˈɔːl.weːz", "also": "ˈɔːl.soː", "almost": "ˈɔːl.moːst",
+    "always": "ˈɔːl.wɛːz", "also": "ˈɔːl.soː", "almost": "ˈɔːl.moːst",
     "christ": "krəɪst", "christmas": "ˈkrɪs.məs", "island": "ˈəɪ.lənd",
-    "isle": "əɪl", "height": "həɪt", "only": "ˈoːn.lɪ", "early": "ˈər.lɪ",
+    "isle": "əɪl", "height": "həɪt", "only": "ˈoːn.lɪ", "early": "ˈɛr.lɪ",
     "nothing": "ˈnʊ.θɪn", "something": "ˈsʊm.θɪn", "anything": "ˈɛ.nɪ.θɪn",
     "everything": "ˈɛv.rɪ.θɪn", "every": "ˈɛv.rɪ", "evening": "ˈiːv.nɪn",
     "people": "ˈpiː.pəl", "water": "ˈwa.tər", "sword": "soːrd",
@@ -79,23 +80,23 @@ LEX: dict[str, str] = {
     "often": "ˈɔf.tən", "pretty": "ˈprɪ.tɪ", "busy": "ˈbɪ.zɪ",
     "business": "ˈbɪz.nɪs", "heaven": "ˈhɛ.vən", "even": "ˈiː.vən",
     "ever": "ˈɛ.vər", "spirit": "ˈspɪ.rɪt", "power": "ˈpəʊ.ər",
-    "knowledge": "ˈknɔ.lɪdʒ", "colonel": "ˈkər.nəl", "lieu": "lɪu",
+    "knowledge": "ˈknɔ.lɪdʒ", "colonel": "ˈkʊr.nəl", "lieu": "lɪu",
     "friend": "frɛnd", "shoe": "ʃuː", "canoe": "kəˈnuː", "won't": "woːnt",
     "don't": "doːnt", "can't": "kant", "aught": "ɔːt", "naught": "nɔːt",
     # apostrophe forms (spec: the lost syllable is not pronounced)
     "heav'n": "hɛvn", "o'er": "oːr", "e'er": "eːr", "ne'er": "neːr",
     "e'en": "iːn", "'tis": "tɪz", "'twas": "twaz", "th'": "ð",
-    "ta'en": "teːn", "giv'n": "gɪvn", "ev'n": "iːvn", "ev'ry": "ˈɛv.rɪ",
+    "ta'en": "tɛːn", "in't": "ɪnt", "on't": "ɔnt", "to't": "tʊt", "for't": "fɔrt", "of't": "ɔvt", "giv'n": "gɪvn", "ev'n": "iːvn", "ev'ry": "ˈɛv.rɪ",
     "i'": "ɪ", "o'": "ɔ",
     # Shakespeare's stress (spec, Stress)
     "aspect": "aˈspɛkt", "revenue": "rɪˈvɛ.nɪu", "persever": "pərˈsɛ.vər",
     "obdurate": "ɔbˈdɪu.rət", "canonized": "kaˈnɔ.nəɪzd",
-    "canonize": "kaˈnɔ.nəɪz", "advertised": "adˈvər.təɪzd",
-    "advertise": "adˈvər.təɪz", "commendable": "ˈkɔ.mən.də.bəl",
+    "canonize": "kaˈnɔ.nəɪz", "advertised": "adˈvɛr.təɪzd",
+    "advertise": "adˈvɛr.təɪz", "commendable": "ˈkɔ.mən.də.bəl",
     "triumphing": "trəɪˈʊm.fɪn", "sepulchre": "sɪˈpʊl.kər",
-    "contrary": "kənˈtreː.rɪ", "record": "rɪˈkɔːrd", "exile": "ɛkˈsəɪl",
+    "contrary": "kənˈtrɛː.rɪ", "record": "rɪˈkɔrd", "exile": "ɛkˈsəɪl",
     "complete": "kəmˈpliːt", "extreme": "ɛkˈstriːm", "employ": "əmˈplɔɪ",
-    "obey": "əˈbeː", "wherefore": "ˈʍeːr.foːr", "therefore": "ˈðeːr.foːr",
+    "obey": "əˈbɛː", "another": "əˈnʊ.ðər", "prayer": "prɛːr", "soldier": "ˈsoːl.djər", "wherefore": "ˈʍeːr.foːr", "therefore": "ˈðeːr.foːr",
 }
 
 # Before a stressed noun (spec): complete [ˈkɔm.pliːt], extreme [ˈɛk.striːm].
@@ -112,7 +113,7 @@ _SETS = {
     "ɛ": """head dead bread breath death deaf dread spread thread tread instead
         heavy ready steady weather feather leather heather measure pleasure
         treasure meadow pleasant peasant health wealth stealth sweat threat
-        breakfast jealous zealous realm endeavour meant dealt dreamt leapt
+        breakfast jealous jealousy zealous realm endeavour meant dealt dreamt leapt
         cleanse breast weapon already any many very never sever clever seven
         devil level merit perish cherish relish credit edit tenant petal metal
         medal second bury present presence precious peril treachery heifer
@@ -121,10 +122,11 @@ _SETS = {
         visit limit city pity finish lily timid vivid figure sinew linen sieve
         minute widow prison risen civil consider continue build built""",
     "a": """father rather gather lather shadow image damage palace manage magic
+        valiant companion spaniel battalion medallion stallion italian
         camel panel planet cabin salad habit travel gravel rapid valid panic
         dragon wagon flagon talent valour chapel vanish banish ravish aunt
         family""",
-    "ɔ": """gone shone body copy honour honor honest profit proper robin comic
+    "ɔ": """body copy honour honor honest profit proper robin comic
         model modern prophet solid olive promise closet forest florid orange
         coral moral novel column colony""",
     "ʊ": """love dove glove above shove come become some done none son ton won
@@ -139,20 +141,23 @@ _SETS = {
         worn torn shorn borne forth port sport fort force ford porch pork
         support report afford portion know known grow grown own owner show
         shown slow low blow blown snow flow throw thrown crow row mow sow tow
-        glow owe bowl growth elbow below bestow flown sown mown""",
+        glow owe bowl growth elbow below bestow flown sown mown gone shone""",
     "uː": """move prove lose whose tomb womb youth soup group wound route rouge
         approve remove""",
     "ɔː": "broad abroad",
-    "ə": """heard earth learn earn search pearl earnest yearn dearth rehearse
-        journey journal courtesy courteous adjourn sojourn""",
-    "aː": "heart hearth",
-    "eː": """bear wear pear swear forbear forswear ancient chamber angel""",
+    "ɪu": "truth ruth",
+    # NURSE (spec): er and ear are [ɛr], our is [ʊr] like ur.
+    "ɛr": """heard earth learn earn search pearl earnest yearn dearth rehearse""",
+    "ʊr": """journey journal courtesy courteous adjourn sojourn""",
+    "aː": "heart hearth clerk sergeant merchant",  # clerk etc. [ar] (spec)
+    "eː": """bear wear pear swear forbear forswear""",
+    "ɛː": """ancient chamber angel""",
     "əɪ": "sleight pint climb",
 }
 STRESSED_VOWEL: dict[str, str] = {}
 for _v, _text in _SETS.items():
     for _word in _text.split():
-        STRESSED_VOWEL[_word] = "a" if _v == "aː" else _v
+        STRESSED_VOWEL[_word] = {"aː": "a", "ɛr": "ɛ", "ʊr": "ʊ"}.get(_v, _v)
 
 # Prefixes that are not prefixes in these words (stress the first syllable).
 NO_PREFIX = _w("""
@@ -179,7 +184,7 @@ A_WORDS = _w("""
 about above alone among away awake awhile arise asleep afraid aloud ago
 along amaze abide abroad across afar afoot afore aground ahead alike alive
 aloft aloof amid amidst amiss anew apart aright around arose ashamed ashore
-aside astray athwart awry aware abode abound awoke
+aside astray athwart awry aware abode abound awoke achieve
 """)
 
 WITH_WORDS = _w("withal withdraw withhold withstand")
@@ -255,3 +260,25 @@ ORIGINAL = {
     "cleere": "clear", "musick": "music", "publick": "public",
     "magick": "magic", "doo": "do", "shew": "show",
 }
+
+# CHOICE from Middle English ui: [əɪ], the vowel of PRICE (spec). Matched as
+# the start of the word (or of its root after a prefix); all other oi, oy
+# words have [ɔɪ].
+OI_PRICE = ("join", "joint", "point", "anoint", "appoint", "disappoint",
+            "boil", "broil", "oil", "soil", "spoil", "toil", "loin", "poison")
+
+# Initial h that is silent today too (spec: hour, honest, honour, heir).
+SILENT_H_TODAY = ("hour", "honest", "honour", "honor", "heir")
+
+# Words spelled u, o, or ou whose /ʊ/ is still /ʊ/ today (spec: FOOT words
+# that have /ʊ/ today stay). Matched as the start of the word.
+FOOT_TODAY = ("put", "pull", "full", "bull", "bush", "push", "puss", "butcher",
+              "pudding", "cushion", "sugar", "bullet", "bulwark", "pulpit",
+              "could", "would", "should", "woman", "wolf", "wolv", "bosom",
+              "worsted", "courier")
+
+# Words spelled oo whose /ʊ/ has the vowel of cup today (spec: blood, flood).
+OO_CUP = ("blood", "flood")
+
+# Prepositions: stressed when no word follows (an adverb: ran hard by).
+PREPOSITIONS = _w("of to in on at by with for from through")

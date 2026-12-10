@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ._common import is_vowel, parse_ipa, render
+from ._common import is_vowel, parse_ipa, render, source_capitals
 
 _C = {
     "p": "p", "t": "t", "k": "k", "b": "b", "d": "d", "m": "m", "n": "n",
@@ -13,10 +13,11 @@ _C = {
 }
 _SHORT = {"ɑ": "a", "æ": "e", "e": "e", "i": "i", "o": "o", "u": "oe", "y": "u"}
 _FIXED = {
-    "æː": "ê", "iː": "ie", "uː": "oe",
+    "iː": "ie", "uː": "oe",
     "æɑ̯": "ea", "æːɑ̯": "ea", "eo̯": "eo", "eːo̯": "eo",
 }
-_LONG = {"ɑː": ("a", "aa"), "eː": ("e", "ee"), "oː": ("o", "oo"), "yː": ("u", "uu")}
+_LONG = {"ɑː": ("a", "aa"), "æː": ("a", "aa"), "eː": ("e", "ee"), "oː": ("o", "oo"),
+         "yː": ("u", "uu")}
 _CLOSING = frozenset({"tʃ", "dʒ", "ʃ", "x", "ç"})  # Dutch closes the syllable before these
 _NO_DOUBLE = frozenset({"h", "j", "w", "ʍ", "l̥", "r̥", "n̥"}) | _CLOSING
 _ONE_LETTER_GEM = frozenset({"ʃ", "x", "ç"})  # ʃ.ʃ → sj, x.x / ç.ç → ch
@@ -26,18 +27,30 @@ _DIAERESIS = {"a": "ä", "e": "ë", "i": "ï", "o": "ö", "u": "ü"}
 _ACUTE = {"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú"}
 
 
-def respell(ipa: str) -> str:
-    """Respell an Old English IPA line in Dutch orthography."""
-    return spell_items(parse_ipa(ipa.strip()))
+def respell(ipa: str, text: str | None = None) -> str:
+    """Respell an Old English IPA line in Dutch orthography.
+
+    With `text`, the Old English spelling of that line, each word takes the
+    capital of its original; without it, each sentence start is capitalized.
+    """
+    items = parse_ipa(ipa.strip())
+    capitals = source_capitals(text, items) if text else None
+    if capitals is None:
+        return spell_items(items)
+    words = iter(capitals)
+    items = [item + (next(words),) if item[0] == "w" else item for item in items]
+    return spell_items(items, source_case=True)
 
 
-def spell_items(items: list[tuple]) -> str:
-    return render(items, spell_word)
+def spell_items(items: list[tuple], source_case: bool = False) -> str:
+    return render(items, spell_word, source_case)
 
 
-def _cons(p: str, following: str | None) -> str:
+def _cons(p: str, following: str | None, previous: str | None = None) -> str:
     if p == "ŋ":
-        return "ng" if following == "g" else "n"
+        return "n"  # ŋk → nk, and ŋg → nk below
+    if p == "g" and previous == "ŋ":
+        return "k"
     return _C.get(p, p)
 
 
@@ -58,7 +71,9 @@ def spell_word(sylls: list[list[str]], stress: int | None) -> str:
         closing = nxt_first in _CLOSING
         stressed = i == stress
         simple = False
-        if v in ("æ", "æː", "e", "eː") and coda[:1] == ["j"]:
+        if v == "æː" and coda[:1] == ["j"]:
+            vs, coda = "aai", coda[1:]
+        elif v in ("æ", "e", "eː") and coda[:1] == ["j"]:
             vs, coda = "ei", coda[1:]
         elif v == "i" and coda[:1] == ["j"]:
             vs, coda = "ie", coda[1:]
@@ -76,21 +91,20 @@ def spell_word(sylls: list[list[str]], stress: int | None) -> str:
         doubled = ""
         if (simple and open_ and nxt_first and not is_vowel(nxt_first)
                 and nxt_first not in _NO_DOUBLE and (stressed or v in ("æ", "e"))):
-            doubled = _cons(nxt_first, nxt[1] if len(nxt) > 1 else None)[0]
+            doubled = _cons(nxt_first, nxt[1] if len(nxt) > 1 else None, None)[0]
         if accent and stressed:
             vs = "".join(_ACUTE.get(ch, ch) for ch in vs)
         elif not onset and parts and parts[-1] and parts[-1][-1] + vs[0] in _DIGRAPHS:
             vs = _DIAERESIS.get(vs[0], vs[0]) + vs[1:]
-        spelled_onset = "".join(_cons(p, syl[k + 1] if k + 1 < len(syl) else None)
+        before = sylls[i - 1][-1] if i > 0 and sylls[i - 1] else None
+        spelled_onset = "".join(_cons(p, syl[k + 1] if k + 1 < len(syl) else None,
+                                      onset[k - 1] if k else before)
                                 for k, p in enumerate(onset))
         spelled_coda = ""
         for k, p in enumerate(coda):
             following = coda[k + 1] if k + 1 < len(coda) else nxt_first
             if k == len(coda) - 1 and p in _ONE_LETTER_GEM and nxt_first == p:
                 continue
-            if p == "ŋ":
-                spelled_coda += "ng" if k == len(coda) - 1 and nxt_first == "g" else "n"
-            else:
-                spelled_coda += _cons(p, following)
+            spelled_coda += _cons(p, following, coda[k - 1] if k else v)
         parts.append(spelled_onset + vs + spelled_coda + doubled)
     return "".join(parts)

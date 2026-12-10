@@ -337,7 +337,7 @@ def _allophones(units: list[Unit], starts: set[int]) -> list[Unit]:
             stop = initial or (prev and prev.base in ("m", "b")) or (nxt and nxt.base == "b")
             u = replace(u, fric=not stop)
         elif b == "d":
-            stop = initial or (prev and prev.base in ("n", "l", "z", "d")) or (nxt and nxt.base == "d")
+            stop = initial or (prev and prev.base in ("n", "l", "z", "r", "d")) or (nxt and nxt.base == "d")
             u = replace(u, fric=not stop)
         elif b in ("g", "gw"):
             stop = (prev and prev.base == "n") or (prev and prev.base == "g") or (

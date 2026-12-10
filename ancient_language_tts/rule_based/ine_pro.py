@@ -8,6 +8,6 @@ from .base import RuleEngine
 ENGINE = RuleEngine(
     source="ine-pro",
     to_ipa=ine_pro_rules.to_ipa,
-    respell={"lt": ine_pro_rules.to_lithuanian},
-    respell_ipa={"lt": ine_pro_rules.ipa_to_lithuanian},
+    respell={"lt": ine_pro_rules.to_lithuanian, "uk": ine_pro_rules.to_ukrainian},
+    respell_ipa={"lt": ine_pro_rules.ipa_to_lithuanian, "uk": ine_pro_rules.ipa_to_ukrainian},
 )

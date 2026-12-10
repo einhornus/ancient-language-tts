@@ -110,6 +110,16 @@ def tokens(text: str) -> list[tuple[str, str]]:
     return out
 
 
+def source_capitals(text: str) -> list[bool]:
+    """For each written word of `text`, whether it begins with a capital."""
+    out: list[bool] = []
+    for kind, raw in tokens(text):
+        if kind == "word" and analyze(raw) is not None:
+            first = next((ch for ch in raw if ch.isalpha()), "")
+            out.append(first.isupper())
+    return out
+
+
 # --- one word ----------------------------------------------------------------
 
 def analyze(raw: str) -> Word | None:

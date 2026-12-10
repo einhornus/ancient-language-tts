@@ -50,8 +50,28 @@ def parse_ipa(ipa: str) -> list[tuple]:
     return items
 
 
-def render(items: list[tuple], spell: Callable[[list[list[str]], "int | None"], str]) -> str:
-    """Spell each word, keep pauses, capitalize each sentence start."""
+_SOURCE_WORD = re.compile(r"(?:[^\W\d_]|[̀-ͯ])+(?:[-‐‑'’](?:[^\W\d_]|[̀-ͯ])+)*|[⁊&]")
+
+
+def source_capitals(text: str, items: list[tuple]) -> list[bool] | None:
+    """For each word item, whether its word in `text` begins with a capital.
+
+    None when `text` and the IPA do not have the same number of words, so
+    the words cannot be paired.
+    """
+    words = _SOURCE_WORD.findall(text)
+    if len(words) != sum(1 for item in items if item[0] == "w"):
+        return None
+    return [w[:1].isupper() for w in words]
+
+
+def render(items: list[tuple], spell: Callable[[list[list[str]], "int | None"], str],
+           source_case: bool = False) -> str:
+    """Spell each word, keep pauses, capitalize each sentence start.
+
+    With `source_case`, a word is capitalized when it is in the source text
+    (the 4th field of a word item, set by `ipa.analyse`) and nowhere else.
+    """
     out: list[str] = []
     start = True
     for item in items:
@@ -65,8 +85,9 @@ def render(items: list[tuple], spell: Callable[[list[list[str]], "int | None"], 
         word = spell(item[1], item[2])
         if not word:
             continue
-        if start:
+        capital = item[3] if source_case and len(item) > 3 else start
+        if capital:
             word = word[0].upper() + word[1:]
-            start = False
+        start = False
         out += [word, " "]
     return "".join(out).strip()

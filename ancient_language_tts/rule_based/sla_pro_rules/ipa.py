@@ -1,7 +1,7 @@
 """Proto-Slavic (Early Common Slavic) text → IPA, by rule.
 
 Implements `data/sla-pro/phonology.txt`: every jer is a vowel, the liquid
-diphthongs are unmetathesized and close their syllable, v is [w], the nasal
+diphthongs are unmetathesized and close their syllable, v is [ʋ], the nasal
 vowels stay nasal, syllables are open otherwise, and the accent mark (or the
 first syllable) takes ˈ.
 """
@@ -14,13 +14,13 @@ from .spelling import analyze, tokens
 
 _IPA = {
     "i": "iː", "y": "ɨː", "u": "uː", "ě": "æː", "a": "ɑː",
-    "ę": "ẽː", "ǫ": "õː",
-    "e": "e", "o": "o", "ь": "ɪ", "ъ": "ʊ",
+    "ę": "ɛ̃ː", "ǫ": "ɔ̃ː",
+    "e": "ɛ", "o": "ɔ", "ь": "ɪ", "ъ": "ʊ",
     "r̥": "r̩", "l̥": "l̩",
     "p": "p", "b": "b", "t": "t", "d": "d", "k": "k", "g": "g",
     "s": "s", "z": "z", "x": "x", "f": "f",
     "š": "ʃ", "ž": "ʒ", "č": "tʃ", "c": "ts", "dz": "dz", "dž": "dʒ",
-    "m": "m", "n": "n", "l": "l", "r": "r", "j": "j", "v": "w",
+    "m": "m", "n": "n", "l": "l", "r": "r", "j": "j", "v": "ʋ",
     "ľ": "lʲ", "ň": "nʲ", "ř": "rʲ", "ť": "tʲ", "ď": "dʲ", "ś": "sʲ",
 }
 _VELARS = frozenset({"k", "g", "x"})

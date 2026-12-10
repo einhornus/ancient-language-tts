@@ -5,22 +5,27 @@ Implements `data/enm/respelling/en.txt`.
 
 from __future__ import annotations
 
-from ._common import Item, Word, flat, parse_ipa, render
+from ._common import Item, Word, flat, parse_ipa, render, with_capitals
 
 _VOWEL = {
     "a": "ah", "aː": "ah", "ɛ": "eh", "ɛː": "eh", "eː": "ey", "ɪ": "ih", "iː": "ee",
     "ɔ": "aw", "ɔː": "aw", "oː": "oh", "ʊ": "uh", "uː": "oo", "ə": "uh",
     "æi": "eye", "au": "ow", "ɔu": "oh", "iu": "yoo", "ɛu": "ew", "ɔi": "oy",
+    "i": "ee", "u": "oo", "æ": "a",
 }
 _CONS = {
     "j": "y", "θ": "th", "ð": "th", "ʃ": "sh", "tʃ": "ch", "dʒ": "j",
-    "x": "kh", "ç": "kh", "ʍ": "hw",
+    "x": "kh", "ç": "kh", "ʍ": "hw", "ʒ": "zh",
 }
 
 
-def respell(ipa: str) -> str:
-    """Respell a Middle English IPA line for an English reader."""
-    return spell_items(parse_ipa(ipa))
+def respell(ipa: str, text: str | None = None) -> str:
+    """Respell a Middle English IPA line for an English reader.
+
+    With `text`, the Middle English spelling of that line, each word keeps
+    the capital (or not) of its word in the original.
+    """
+    return spell_items(with_capitals(parse_ipa(ipa), text))
 
 
 def spell_items(items: list[Item]) -> str:

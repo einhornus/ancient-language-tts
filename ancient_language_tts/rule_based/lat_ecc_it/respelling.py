@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .ipa import normalize
+
 # Longest-first IPA tokens.
 _TOKENS = (
     "tʃ", "dʒ", "kʷ", "gʷ", "ɛu", "ɛi", "au", "ts", "dz", "ʃ", "ɲ", "ŋ", "ɱ",
@@ -29,34 +31,58 @@ _PLAIN = {
 }
 
 
-def respell(ipa: str) -> str:
-    """Respell an Ecclesiastical Latin IPA line into Italian orthography."""
+def respell(ipa: str, text: str | None = None) -> str:
+    """Respell an Ecclesiastical Latin IPA line into Italian orthography.
+
+    With `text`, the Latin spelling of that line, each word is capitalized
+    exactly where the source word is (the IPA drops capitals). Without it,
+    or when the words cannot be paired, each sentence start is capitalized.
+    """
     cleaned = ipa.strip()
     if not cleaned:
         return ""
+    raw_words = cleaned.split()
+    capitals = _source_capitals(text, raw_words) if text else None
     out: list[str] = []
     sentence_start = True
-    raw_words = cleaned.split()
+    word_index = 0
     for index, raw in enumerate(raw_words):
         word, pause = _strip_pause(raw)
         if word:
             spelled = _word(word)
             if not pause and index + 1 < len(raw_words):
                 spelled += _boundary_double(word, raw_words[index + 1])
-            if sentence_start and spelled:
+            capital = capitals[word_index] if capitals is not None else sentence_start
+            word_index += 1
+            if capital and spelled:
                 spelled = spelled[0].upper() + spelled[1:]
-                sentence_start = False
+            sentence_start = False
             out.append(spelled)
         if pause:
             out.append(pause)
-            if pause == ".":
+            if pause in ".!?":
                 sentence_start = True
         if index + 1 < len(raw_words):
             out.append(" ")
-    text = "".join(out)
-    text = re.sub(r" +", " ", text)
-    text = re.sub(r" ([,!?\.])", r"\1", text)
-    return text.strip()
+    text_out = "".join(out)
+    text_out = re.sub(r" +", " ", text_out)
+    text_out = re.sub(r" ([,!?\.])", r"\1", text_out)
+    return text_out.strip()
+
+
+_SOURCE_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+def _source_capitals(text: str, raw_words: list[str]) -> list[bool] | None:
+    """Per IPA word, whether its source word begins with a capital.
+
+    None when the source and the IPA do not have the same number of words.
+    """
+    words = _SOURCE_WORD.findall(normalize(text))
+    count = sum(1 for raw in raw_words if _strip_pause(raw)[0])
+    if len(words) != count:
+        return None
+    return [w[:1].isupper() for w in words]
 
 
 def _strip_pause(token: str) -> tuple[str, str]:
@@ -141,6 +167,10 @@ def _spell_segments(marked: list[tuple[str, bool]]) -> str:
                 # Unstressed /ɛ/ in hiatus after the stress: è, or the voice
                 # glides it to [j] (àlea → [ˈalja]).
                 out.append("è")
+            elif tok == "i" and after_stress and prev in ("tʃ", "dʒ", "ʃ") and nxt in _VOWELS:
+                # Unstressed /i/ after the stress between /tʃ dʒ ʃ/ and a
+                # vowel: ì, or ci / gi / sci read as the bare consonant.
+                out.append("ì")
             else:
                 out.append(_PLAIN[tok])
             i += 1
@@ -167,9 +197,9 @@ def _spell_segments(marked: list[tuple[str, bool]]) -> str:
             i += 1
             continue
 
-        # /ks/ or /k/+/s/ → x
+        # /ks/ or /k/+/s/ → x; before /k/ → ks (the voice reads xc as [ʃ]).
         if tok == "k" and nxt == "s":
-            out.append("x")
+            out.append("ks" if nxt2 == "k" else "x")
             i += 2
             continue
 

@@ -117,8 +117,8 @@ def respell_ipa(
     """Respell the IPA of the ancient language `source` into `modern_lang`.
 
     `ipa` is the chunk list `to_ipa` returns. Each chunk is respelled with
-    its own text, which the LLM uses for word boundaries only; the rule
-    engine ignores the text. A bare token list is also taken: it is cut on
+    its own text, which the LLM uses for word boundaries only; a rule
+    engine may use it for the capitals of the original. A bare token list is also taken: it is cut on
     sentence boundaries and respelled without text. A written line goes
     through `ipa_tokens.parse` first.
     """
@@ -129,7 +129,8 @@ def respell_ipa(
     for piece in pieces:
         piece["ipa"] = ipa_tokens.ensure(piece["ipa"], language.code)
     if _method(method) == "rules":
-        return rule_based.respell_ipa(chunks.join_ipa(pieces), language.code, modern.code)
+        return rule_based.respell_ipa(chunks.join_ipa(pieces), language.code, modern.code,
+                                      text=chunks.join_text(pieces) or None)
     return llm_steps.respell(
         pieces,
         language.code,

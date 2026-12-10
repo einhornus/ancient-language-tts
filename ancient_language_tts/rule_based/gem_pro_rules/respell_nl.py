@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from .ipa import ipa_syllables, split_ipa_line
+from .ipa import ipa_syllables, source_capitals, split_ipa_line
 
 
 def _nfc(table: dict[str, str]) -> dict[str, str]:
@@ -52,16 +52,22 @@ def _is_vowel(phone: str) -> bool:
     return phone[:1] in "ɑeɛiɔuẽĩũ" or unicodedata.normalize("NFD", phone)[:1] in "ɑeɛiɔu"
 
 
-def respell(ipa: str) -> str:
+def respell(ipa: str, text: str | None = None) -> str:
     """Respell a Proto-Germanic IPA line in Dutch orthography."""
     out: list[str] = []
     sentence = True
-    for word, mark in split_ipa_line(ipa):
+    pairs = split_ipa_line(ipa)
+    capitals = source_capitals(text, pairs)
+    index = 0
+    for word, mark in pairs:
         if word:
             syllables, stress = ipa_syllables(word)
             spelled = spell(syllables, stress)
+            capital = capitals[index] if capitals is not None else sentence
+            index += 1
+            sentence = False
             if spelled:
-                if sentence:
+                if capital:
                     spelled = spelled[0].upper() + spelled[1:]
                     sentence = False
                 out.append(spelled)
@@ -127,8 +133,12 @@ def spell(syllables: list[list[str]], stress: int | None) -> str:
             double_next = False
             continue
         text = _CONS.get(p, "")
+        if p == "xʷ" and i:
+            text = "ch"  # inside a word /xʷ/ is ch, with no w
         if p in ("g", "gʷ") and prev == "ŋ" and nxt and _is_vowel(nxt):
-            text = "g" + text
+            text = "gg"  # ngg between vowels; gʷ loses its w there
+        elif p == "gʷ" and prev == "ŋ":
+            text = "g"
         elif double_next and text:
             text = text[0] + text
         double_next = False

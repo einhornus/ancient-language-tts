@@ -12,6 +12,7 @@ and `respell_ipa` takes one.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Sequence
 
 from .. import ipa_tokens, languages
@@ -56,10 +57,17 @@ def respell(text: str, source: str, target: str) -> str:
     return _pick(engine(source), "respell", target)(text)
 
 
-def respell_ipa(ipa: Sequence[str], source: str, target: str) -> str:
-    """Rule-based respelling of an IPA token list."""
+def respell_ipa(ipa: Sequence[str], source: str, target: str, text: str | None = None) -> str:
+    """Rule-based respelling of an IPA token list.
+
+    `text`, the source spelling of that IPA, is passed on to a respeller that
+    takes it (for the capitals of the original); the others ignore it.
+    """
     line = ipa_tokens.render(ipa_tokens.ensure(ipa, source))
-    return _pick(engine(source), "respell_ipa", target)(line)
+    convert = _pick(engine(source), "respell_ipa", target)
+    if text and "text" in inspect.signature(convert).parameters:
+        return convert(line, text=text)
+    return convert(line)
 
 
 def _pick(item: RuleEngine, kind: str, target: str) -> Convert:

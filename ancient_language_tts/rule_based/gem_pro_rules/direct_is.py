@@ -24,7 +24,6 @@ _GEMINATE = {"m": "mm", "s": "ss", "r": "rr", "d": "dd", "g": "gg", "b": "bb",
 def to_icelandic(text: str) -> str:
     """Respell Proto-Germanic `text` as Icelandic, with no IPA step."""
     out: list[str] = []
-    sentence = True
     for token in analysis.tokens(text):
         mark = analysis.pause(token)
         if mark:
@@ -32,16 +31,14 @@ def to_icelandic(text: str) -> str:
                 out[-1] += mark
             else:
                 out.append(mark)
-            if mark in ".!?":
-                sentence = True
             continue
         word = analysis.analyze(token)
         spelled = _word(word)
         if not spelled:
             continue
-        if sentence:
+        # Keep the capitals of the original text.
+        if token.lstrip("*-")[:1].isupper():
             spelled = spelled[0].upper() + spelled[1:]
-            sentence = False
         out.append(spelled)
     return " ".join(out)
 

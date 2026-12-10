@@ -8,7 +8,7 @@ result equals `respell_uk.respell(ipa.to_ipa(text))`.
 from __future__ import annotations
 
 from .respell_uk import ACUTE, capitalize
-from .spelling import PALATALS, analyze, tokens
+from .spelling import PALATALS, analyze, source_capitals, tokens
 
 _CYR_VOWELS = frozenset("аеиіоуяєюї")
 _SOFT_INITIAL = frozenset("яєюї")
@@ -20,23 +20,21 @@ _CONSONANTS = {
     "m": "м", "n": "н", "l": "л", "r": "р", "v": "в",
 }
 _PALATAL = {"ľ": "л", "ň": "н", "ř": "р", "ť": "т", "ď": "д", "ś": "с"}
-_LABIALS = frozenset({"p", "b", "m"})
 
-# Letter spellings: plain, after j, after a palatal. "N" is the nasal letter.
+# Letter spellings: plain, after j, after a palatal.
 _PLAIN = {
-    "i": "і", "y": "и", "ь": "и", "e": "е", "ě": "я", "a": "а",
-    "o": "о", "u": "у", "ъ": "у", "ę": "еN", "ǫ": "оN",
+    "i": "і", "y": "и", "ь": "і", "e": "е", "ě": "е", "a": "а",
+    "o": "о", "u": "у", "ъ": "у", "ę": "е", "ǫ": "о",
     "r̥": "ир", "l̥": "ил",
 }
 _AFTER_J = {
-    "a": "я", "ě": "я", "e": "є", "i": "ї", "u": "ю", "ъ": "ю",
-    "o": "йо", "ь": "йи", "y": "йи", "ę": "єN", "ǫ": "йоN",
+    "a": "я", "ě": "я", "e": "є", "i": "ї", "ь": "ї", "u": "ю", "ъ": "ю",
+    "o": "йо", "y": "йи", "ę": "є", "ǫ": "йо",
 }
 _AFTER_PALATAL = {
     "a": "я", "ě": "я", "e": "є", "u": "ю", "ъ": "ю", "o": "ьо",
-    "i": "і", "ь": "і", "y": "і", "ę": "єN", "ǫ": "ьоN",
+    "i": "і", "ь": "і", "y": "і", "ę": "є", "ǫ": "ьо",
 }
-
 
 def to_ukrainian(text: str) -> str:
     """Respell Proto-Slavic `text` as Ukrainian, with no IPA step."""
@@ -51,7 +49,7 @@ def to_ukrainian(text: str) -> str:
         spelled = _word(value)
         if spelled:
             words.append(spelled)
-    return capitalize(words, sentence)
+    return capitalize(words, sentence, source_capitals(text))
 
 
 def _word(raw: str) -> str:
@@ -93,12 +91,9 @@ def _vowel(letter: str, prev: str | None, nxt: str | None) -> str:
         text = _AFTER_J[letter]
     elif prev in PALATALS and letter in _AFTER_PALATAL:
         text = _AFTER_PALATAL[letter]
-    elif letter == "ě" and (prev is None or prev in _PLAIN):
-        text = "е"  # at the start of a word or after a vowel
     else:
         text = _PLAIN[letter]
-    nasal = "м" if nxt in _LABIALS else "н"
-    return text.replace("N", nasal)
+    return text
 
 
 def _stress(text: str) -> str:

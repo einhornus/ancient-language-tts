@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from . import _lexicon as L
 
 VOWELS = frozenset({
-    "iː", "eː", "ɛ", "ɪ", "ə", "a", "ɔ", "ɔː", "oː", "uː", "ʊ",
+    "iː", "eː", "ɛː", "ɛ", "ɪ", "ə", "a", "ɔ", "ɔː", "oː", "uː", "ʊ",
     "əɪ", "əʊ", "ɔɪ", "ɪu",
 })
 _IPA_TOKENS = sorted(
@@ -34,12 +34,12 @@ _VOWEL_LETTERS = frozenset("aeiou")
 _STOP_F = frozenset("pbtdkgf")
 _SIBILANT = frozenset({"s", "z", "ʃ", "ʒ", "tʃ", "dʒ"})
 _VOICELESS = frozenset({"p", "t", "k", "f", "θ", "s", "ʃ", "tʃ"})
-_LONG = {"a": "eː", "e": "iː", "i": "əɪ", "y": "əɪ", "o": "oː", "u": "ɪu"}
+_LONG = {"a": "ɛː", "e": "iː", "i": "əɪ", "y": "əɪ", "o": "oː", "u": "ɪu"}
 _SHORT = {"a": "a", "e": "ɛ", "i": "ɪ", "y": "ɪ", "o": "ɔ", "u": "ʊ"}
 _ONSETS = frozenset("""bl br cl cr dr fl fr gl gr pl pr sc sk sl sm sn sp st sw
     tr tw th sh ch wh wr ph qu kn gn""".split())
 # Consonant spellings that close the syllable before them (two sounds).
-_CLOSING = frozenset({"ng", "nk", "x", "tch", "sch", "qu", "ngu"})
+_CLOSING = frozenset({"ng", "nk", "x", "xc", "tch", "sch", "qu", "ngu", "gn"})
 _DIGRAPHS = ("ee", "ea", "ei", "ey", "ai", "ay", "oa", "oo", "ou", "ow", "oi",
              "oy", "au", "aw", "ew", "eu", "ue", "ui", "ie", "oe", "uy", "ye",
              "ae")
@@ -47,11 +47,11 @@ _DIGRAPHS = ("ee", "ea", "ei", "ey", "ai", "ay", "oa", "oo", "ou", "ow", "oi",
 # Prefixes (spec: be-, de-, re-, e-, pre- are [ɪ]; a prefix boundary
 # overrides syllabification). Longest first.
 _PREFIXES = (
-    ("with", ["w", "ɪ", "ð"]), ("dis", ["d", "ɪ", "s"]), ("mis", ["m", "ɪ", "s"]),
+    ("with", ["w", "ɪ", "ð"]), ("out", ["əʊ", "t"]), ("dis", ["d", "ɪ", "s"]), ("mis", ["m", "ɪ", "s"]),
     ("con", ["k", "ə", "n"]), ("com", ["k", "ə", "m"]), ("pre", ["p", "r", "ɪ"]),
     ("pro", ["p", "r", "ə"]), ("per", ["p", "ə", "r"]), ("for", ["f", "ə", "r"]),
     ("be", ["b", "ɪ"]), ("de", ["d", "ɪ"]), ("re", ["r", "ɪ"]),
-    ("un", ["ə", "n"]), ("ad", ["ə", "d"]), ("ob", ["ə", "b"]),
+    ("un", ["ʊ", "n"]), ("ad", ["ə", "d"]), ("ob", ["ə", "b"]),
     ("ex", ["ɛ", "k", "s"]), ("a", ["ə"]),
 )
 
@@ -59,7 +59,9 @@ _PREFIXES = (
 _ATTRACT = ("ssion", "tion", "sion", "cion", "cian", "tian", "gion", "geon",
             "cious", "tious", "xious", "ious", "eous", "ial", "ian", "ient",
             "ience", "iency", "iant", "iance", "ical", "ics", "ic", "ity",
-            "ety", "ify")
+            "ety", "ify", "xion", "io", "ius", "ium", "ia", "sophy", "logy", "graphy",
+            "nomy", "metry", "pathy")
+_HEAVY_PENULT = ("al", "ant", "ent", "ance", "ence", "ancy", "ency", "ous")
 _FINAL_STRESS = ("eer", "ee", "oon", "ette", "esque", "ique", "self", "selves",
                  "ade")
 
@@ -82,6 +84,8 @@ class Word:
     bounds: set[int] = field(default_factory=set)
     stressed: bool = True
     aux: bool = False
+    cap: bool = False  # begins with a capital in the source
+    src: str = ""  # the word as written in the source
     alt: tuple[list[Phone], set[int]] | None = None  # verse form, one syllable fewer
 
     def syllables(self) -> list[tuple[bool, list[str]]]:
@@ -148,6 +152,8 @@ def analyze(text: str) -> list[Word | str]:
         word = _make_word(tok)
         if word is not None:
             items.append(word)
+    if sum(isinstance(x, Word) for x in items) > 1 and isinstance(items[-1], Word):
+        items.append(".")  # a period is the end of a sentence (spec)
     _context(items)
     _verse(items, lines)
     return items
@@ -164,10 +170,14 @@ def _context(items: list[Word | str]) -> None:
         nxt = items[i + 1] if i + 1 < len(items) else None
         nxt_word = nxt if isinstance(nxt, Word) else None
         if item.key == "to":
-            sym = "ʊ" if nxt_word and nxt_word.phones and nxt_word.phones[0].vowel else "ə"
+            first = nxt_word.phones[0] if nxt_word and nxt_word.phones else None
+            sym = "ʊ" if first is not None and first.vowel and first.sym != "ə" else "ə"
             item.phones = [Phone("t"), Phone(sym)]
         if item.aux:
             item.stressed = nxt_word is None or nxt_word.key in L.MAIN_AFTER
+        elif (item.key in L.PREPOSITIONS and nxt_word is None and i > 0
+              and isinstance(items[i - 1], Word)):
+            item.stressed = True  # ran hard by: an adverb, not a preposition
         if item.key in L.ATTRIBUTIVE and nxt_word is not None:
             if nxt_word.stressed and not nxt_word.aux and nxt_word.key not in L.MAIN_AFTER:
                 item.phones, item.bounds = _parse_ipa(L.ATTRIBUTIVE[item.key])
@@ -181,20 +191,42 @@ def _verse(items: list[Word | str], lines: list[int]) -> None:
     units: list[list[Word]] = []
     current: list[Word] = []
     breaks = set(lines)
+    after_stop = True
     for i, item in enumerate(items):
         if lines and i in breaks and current:
             units.append(current)
             current = []
+        if (not lines and isinstance(item, Word) and item.cap and not after_stop
+                and item.key != "i" and sum(w.count() for w in current) >= 8
+                and _rest_count(items, i) >= 6):
+            # Verse run into one line: a capital after most of a line of
+            # ten syllables starts the next line (... discontent Made ...).
+            units.append(current)
+            current = []
         if isinstance(item, Word):
             current.append(item)
+            after_stop = False
         elif not lines and item in ".!?":
             if current:
                 units.append(current)
             current = []
+            after_stop = True
     if current:
         units.append(current)
     for unit in units:
         _fit_meter(unit)
+
+
+def _rest_count(items: list[Word | str], i: int) -> int:
+    """Syllables from item i to the end of its sentence."""
+    n = 0
+    for item in items[i:]:
+        if isinstance(item, str):
+            if item in ".!?":
+                break
+            continue
+        n += item.count()
+    return n
 
 
 def _fit_meter(unit: list[Word]) -> None:
@@ -243,7 +275,7 @@ def _make_word(tok: str) -> Word | None:
     phones, bounds = _pron(key, syl_ed=syl_ed, top=True)
     if not phones:
         return None
-    word = Word(key=key, phones=phones, bounds=bounds)
+    word = Word(key=key, phones=phones, bounds=bounds, cap=tok.lstrip("'’")[:1].isupper(), src=tok)
     if key in L.FUNCTION:
         word.stressed = False
     elif key in L.AUX:
@@ -333,12 +365,14 @@ def _pron(s: str, syl_ed: bool = False, top: bool = False,
         return _parse_ipa(L.LEX[s])
     if override is None:
         override = L.STRESSED_VOWEL.get(s)
+    if override is None and s.endswith("er"):
+        override = L.STRESSED_VOWEL.get(s[:-1])  # lover: the vowel of love
     pre = _prefix(s)
     if pre is not None:
         name, root = pre
         r_ph, r_b = _pron(root, syl_ed=syl_ed, override=L.STRESSED_VOWEL.get(s))
         p_ph = [Phone(x) for x in dict(_PREFIXES)[name]]
-        if name in ("de", "re", "pre") and len(r_ph) > 1 and r_ph[0].sym == "s" and r_ph[1].vowel:
+        if name in ("de", "re", "pre") and root[0] == "s" and len(r_ph) > 1 and r_ph[0].sym == "s" and r_ph[1].vowel:
             r_ph[0] = Phone("z")
         if r_ph and p_ph[-1].sym == r_ph[0].sym:
             p_ph = p_ph[:-1]
@@ -349,7 +383,7 @@ def _pron(s: str, syl_ed: bool = False, top: bool = False,
         stem, kind = suf
         # A stem is not stripped again: horses → horse, not hors → hor.
         ph, b = _pron(stem, override=L.STRESSED_VOWEL.get(stem, override),
-                      strip=kind == "SAME")
+                      strip=kind in ("SAME", "LY", "NESS", "LESS", "FUL", "MENT"))
         return _attach(ph, kind, syl_ed), b
     return _core(s, override)
 
@@ -369,6 +403,8 @@ def _prefix(s: str) -> tuple[str, str] | None:
             return (name, root) if s in L.WITH_WORDS else None
         if name == "for":
             return (name, root) if s in L.FOR_WORDS else None
+        if name == "out" and _vowel_groups(re.sub("e$", "", root)) < 2:
+            continue  # outrageous, outnumber; but OUTward, OUTrage
         if len(root) < 3 or not re.search("[aeiouy]", root):
             continue
         if root[0] in "aeiouy" or (name == "un" and len(root) < 3):
@@ -393,6 +429,12 @@ def _restore_e(stem: str) -> str:
 
 
 def _fix_stem(stem: str) -> str:
+    if stem + "e" in L.LEX:
+        return stem + "e"  # ey(ed) → eye
+    if re.search(r"[aeiou]{2}[sczv]$", stem) and not stem.endswith("ss"):
+        return stem + "e"  # pleas(ed) → please, increas(ed) → increase
+    if stem.endswith(("c", "dg", "rg", "lg")):
+        return stem + "e"  # pronounc(ed) → pronounce, judg(ed) → judge
     if len(stem) > 2 and stem[-1] == stem[-2] and stem[-1] not in "aeiouylsfz":
         return stem[:-1]  # stopped → stop
     return _restore_e(stem)
@@ -420,6 +462,8 @@ def _suffix(s: str, syl_ed: bool) -> tuple[str, str] | None:
         return s[:-3] + "y", "S"
     if s.endswith("ied") and len(s) > 4:
         return s[:-3] + "y", "ED"
+    if re.search(r"[aeiouy][^aeiouy]*(se|ce|ge|ze)s$", s):
+        return s[:-1], "S"  # roses → rose, voices → voice
     if s.endswith("es") and re.search(r"(s|x|z|sh|ch)es$", s) and vowel(s[:-2]):
         return s[:-2], "S"
     if (s.endswith("s") and len(s) > 2 and not s.endswith(("ss", "us", "is"))
@@ -500,7 +544,9 @@ def _is_vowel_at(s: str, i: int) -> bool:
     if c in _VOWEL_LETTERS:
         return True
     if c == "y":
-        return not (nxt in _VOWEL_LETTERS and (i == 0 or s[i - 1] in _VOWEL_LETTERS))
+        # y starts a syllable only at the start of a word (yet); after a
+        # vowel it belongs to ay, ey, oy: player, saying, royal.
+        return not (nxt in _VOWEL_LETTERS and (i == 0 or s[i - 1] == "w"))  # lawyer
     if c == "w" and i > 0 and s[i - 1] in "aeo":
         if s[i - 1] == "a" and nxt in _VOWEL_LETTERS and not (nxt == "e" and i + 2 == len(s)):
             return False
@@ -626,6 +672,8 @@ def _consonant(s: str, i: int, units: list[_U]) -> int:
         return add("st", ["s"], 2)
     if rest.startswith("rh"):
         return add("rh", ["r"], 2)
+    if c == "x" and nxt == "c" and nxt2 and nxt2 in "eiy":
+        return add("xc", ["k", "s"], 2)  # excellent, exceed: the c adds nothing
     if c == "x":
         return add("x", ["z"] if i == 0 else ["k", "s"], 1)
     if c == nxt and c not in "aeiouwyh":
@@ -703,6 +751,16 @@ def _stress(s: str, units: list[_U], nuclei: list[int]) -> int:
                 if before:
                     return before[-1]
                 break
+    if n >= 3 and s.endswith(_HEAVY_PENULT):
+        # The modern (Latin) stress of -al, -ant, -ent, -ance, -ence, -ous:
+        # on the penult when two consonants close it (eternal, important).
+        k = nuclei[-2]
+        fol, end = _following(units, k)
+        if (end == "V" and (len(fol) == 2 or len(fol) == 1 and fol[0].text == "gn")
+                and not any(u.double or u.text == "qu" for u in fol)
+                and not (len(fol) == 2 and fol[0].text in _STOP_F and fol[1].text in ("l", "r"))
+                and len(units[k].text) == 1):
+            return n - 2
     return 0
 
 
@@ -737,15 +795,20 @@ def _vowel(s: str, units: list[_U], nuclei: list[int], rank: int, stressed: bool
         if override:
             _silence_l(u, fol, label, after)
             return override
+        if label == "oi":
+            return _oi(s)
         if len(label) > 1:
-            return _digraph_stressed(label, after, coda_r or r_magic, final, len(nuclei))
+            return _digraph_stressed(label, after, coda_r or r_magic, final, len(nuclei),
+                                     s[u.pos - 1:u.pos])
         return _single_stressed(s, units, nuclei, rank, fol, end, after,
                                 coda_r, r_magic, magic, hiatus, final)
+    if label == "oi":
+        return _oi(s)
     if len(label) > 1:
         return _digraph_unstressed(label, after, final, is_last)
     v = label
     if v in "iy":
-        if r_magic or after.startswith(("gh", "gn")):
+        if r_magic or after.startswith("gh") or after in ("gn", "gns", "gned"):
             return "əɪ"
         if magic and fol[0].phones == ["S"] or after.startswith("ze"):
             return "əɪ"
@@ -767,8 +830,10 @@ def _vowel(s: str, units: list[_U], nuclei: list[int], rank: int, stressed: bool
     if v == "o":
         return "oː" if final else "ə"
     if v == "u":
-        if final or hiatus:
+        if final or hiatus or (magic and not r_magic):
             return "ɪu"
+        if r_magic and u.pos > 0 and s[u.pos - 1] in "dln":
+            return "ɪu"  # verdure [ˈvɛr.dɪur]; but nature, pleasure [ər]
         if r_magic or coda_r:
             return "ə"
         if len(fol) == 1 and end == "V":
@@ -777,21 +842,29 @@ def _vowel(s: str, units: list[_U], nuclei: list[int], rank: int, stressed: bool
     return "ə"
 
 
+def _oi(s: str) -> str:
+    """CHOICE: [əɪ] in the old ui words, [ɔɪ] otherwise (spec)."""
+    return "əɪ" if s.startswith(L.OI_PRICE) else "ɔɪ"
+
+
 def _silence_l(u: _U, fol: list[_U], label: str, after: str) -> None:
     if label in ("a", "o") and fol and fol[0].text == "l" and after[1:2] in ("k", "m", "f", "v"):
         if not (label == "o" and after[1:2] != "k"):
             fol[0].silent = True
 
 
-def _digraph_stressed(label: str, after: str, r_after: bool, final: bool, n: int) -> str:
+def _digraph_stressed(label: str, after: str, r_after: bool, final: bool, n: int,
+                      before: str = "") -> str:
     if label == "ea":
         return "iː" if r_after else "eː"
+    if label == "ei" and before == "c":
+        return "iː"  # receive, conceit: modern [iː], and FLEECE when unsure (spec)
     if label == "ou":
         return "ɔː" if after.startswith("ght") else "əʊ"
     if label == "ie":
         return "əɪ" if final and n == 1 else "iː"
     return {
-        "ee": "iː", "ei": "eː", "ey": "eː", "ai": "eː", "ay": "eː", "oa": "oː",
+        "ee": "iː", "ei": "ɛː", "ey": "ɛː", "ai": "ɛː", "ay": "ɛː", "oa": "oː",
         "oo": "uː", "ow": "əʊ", "oi": "əɪ", "oy": "ɔɪ", "au": "ɔː", "aw": "ɔː",
         "ew": "ɪu", "eu": "ɪu", "ue": "ɪu", "ui": "ɪu", "eau": "ɪu", "ieu": "ɪu",
         "iew": "ɪu", "oe": "oː", "uy": "əɪ", "ye": "əɪ", "ae": "iː",
@@ -800,9 +873,9 @@ def _digraph_stressed(label: str, after: str, r_after: bool, final: bool, n: int
 
 def _digraph_unstressed(label: str, after: str, final: bool, is_last: bool) -> str:
     if label in ("ai", "ay"):
-        return "ɪ" if is_last and after.startswith("n") else "eː"
+        return "ɪ" if is_last and after.startswith("n") else "ɛː"
     if label == "ey":
-        return "ɪ" if final else "eː"
+        return "ɪ" if final else "ɛː"
     return {
         "ou": "ə", "ow": "oː", "ie": "ɪ", "ei": "ɪ", "ee": "iː", "ea": "ə",
         "oo": "ʊ", "oa": "oː", "ew": "ɪu", "ue": "ɪu", "ui": "ɪu", "eu": "ɪu",
@@ -828,7 +901,7 @@ def _single_stressed(s: str, units: list[_U], nuclei: list[int], rank: int,
         if after.startswith(("lt", "ld")):
             return "ɔː"
         if (after.startswith("nge") and s not in L.HARD_G) or after in ("ste", "stes") or after.startswith("stry"):
-            return "eː"
+            return "ɛː"
     if v == "o":
         if after.startswith(("ld", "lt")) or after == "ll":
             return "oː"
@@ -841,15 +914,18 @@ def _single_stressed(s: str, units: list[_U], nuclei: list[int], rank: int,
         return "əɪ"
     prev = units[k - 1] if k > 0 else None
     if coda_r:
+        # Short vowels before r stay short; NURSE keeps the vowel of its
+        # spelling: er [ɛr], ir yr [ɪr], ur and w+or [ʊr]; NORTH is [ɔr].
         if v == "a":
             return "a"
         if v == "o":
-            return "ə" if prev is not None and prev.text == "w" else "ɔː"
-        return "ə"
+            return "ʊ" if prev is not None and prev.text == "w" else "ɔ"
+        return {"e": "ɛ", "i": "ɪ", "y": "ɪ", "u": "ʊ"}[v]
     if r_magic:
         return _LONG[v]
     open_syl = end == "V" and (
-        (len(fol) == 1 and not fol[0].double and fol[0].text not in _CLOSING)
+        (len(fol) == 1 and not fol[0].double and fol[0].text not in _CLOSING
+         and fol[0].text != "th")  # whether, method, gather: short before th
         or (len(fol) == 2 and fol[0].text in _STOP_F and fol[1].text in ("l", "r"))
     )
     first = nuclei[0]
@@ -861,7 +937,12 @@ def _single_stressed(s: str, units: list[_U], nuclei: list[int], rank: int,
         tail = s[last.pos:]
         if tail in ("y", "ie", "ey") and v in "eiy":
             laxing = True
-        if tail in ("ic", "ics", "ish", "id", "it"):
+        if tail in ("ic", "ick", "ics", "ish", "id", "it", "ue", "ues"):  # statue, value
+            laxing = True
+    if open_syl and (v in "iy" and fol[0].text in ("s", "t", "c") or v == "e" and fol[0].text == "c"):
+        # vision, ambition, physician, special: short i, e before -sion, -tion, -cial
+        nxt = k + len(fol) + 1
+        if nxt < len(units) and _glideable(units, nxt, nuclei[0]):
             laxing = True
     long = (magic or final or hiatus
             or (open_syl and (v == "u" or eff_after == 1) and not laxing))

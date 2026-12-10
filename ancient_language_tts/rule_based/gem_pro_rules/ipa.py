@@ -1,7 +1,7 @@
 """Proto-Germanic text → IPA, by rule.
 
 Implements `data/gem-pro/phonology.txt`: the conventional Wiktionary values,
-the stop or fricative value of b d g, [x] for non-initial h, [ŋ] before
+the stop or fricative value of b d g, [x] for h in every position, [ŋ] before
 velars, nasal and overlong vowels, syllables, and stress on the first
 syllable of the root.
 """
@@ -21,7 +21,9 @@ _CONS = {
 }
 _FRIC = {
     "b": ("b", "β"), "d": ("d", "ð"), "g": ("g", "ɣ"), "gw": ("gʷ", "ɣʷ"),
-    "h": ("h", "x"), "hw": ("hʷ", "xʷ"), "n": ("n", "ŋ"),
+    # h is [x] in every position; `fric` only records the word-initial h
+    # that the Icelandic direct spelling writes h.
+    "h": ("x", "x"), "hw": ("xʷ", "xʷ"), "n": ("n", "ŋ"),
 }
 
 
@@ -136,6 +138,19 @@ def ipa_syllables(ipa_word: str) -> tuple[list[list[str]], int | None]:
             i += 1
     syllables = [syl for syl in syllables if syl] or []
     return syllables, stress
+
+
+def source_capitals(text: str | None, pairs: list[tuple[str, str]]) -> list[bool] | None:
+    """For each word of `pairs` (from `split_ipa_line`), whether its word in
+    the source `text` begins with a capital; None when the two cannot be paired.
+    """
+    if not text:
+        return None
+    words = [t for t in analysis.tokens(text) if not analysis.pause(t)]
+    words = [w.lstrip("*-") for w in words]
+    if len(words) != sum(1 for word, _ in pairs if word):
+        return None
+    return [w[:1].isupper() for w in words]
 
 
 def split_ipa_line(ipa: str) -> list[tuple[str, str]]:

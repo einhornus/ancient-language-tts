@@ -17,7 +17,8 @@ from ._common import Item, Pause, Syllable, Word, format_ipa, parse_word
 
 # Monosyllables (and the possessives oure, youre) that take no stress mark.
 _CLITICS = frozenset(
-    "the a an of to in on at by with for fro and or but that as if whan his hir my thy oure youre".split()
+    "the a an of to in on at by with for fro and or but that as if whan his hir my thy oure youre"
+    " atte".split()
 )
 
 # Whole words with a fixed transcription.
@@ -46,11 +47,11 @@ _OPEN_E = frozenset(
 # Long o that is open [ɔː] (modern [oʊ], from Old English ā).
 _OPEN_O = frozenset(
     "hooly hoolie hoom goon stoon so go no open hope hoost boot bothe oon noon ooth loth rood "
-    "goost more moore sore soore boon bone stone home lore wo agoon ago"
+    "goost more moore sore soore boon bone stone home lore wo agoon ago none"
     .split()
 )
 # ou / ow that is [ɔu] (modern [oʊ] or [ɔː]); ou before gh is [ɔu] anyway.
-_OU_OPEN_STEMS = ("know", "grow", "blow", "throw", "snow", "crow", "soul", "sow", "folw")
+_OU_OPEN_STEMS = ("know", "grow", "blow", "throw", "snow", "crow", "soul", "sow", "folw", "lowe")
 _OU_OPEN = frozenset("owe owen lowe bowe slowe rowe".split())
 # ew / eu that is [ɛu].
 _EU_OPEN = frozenset("fewe lewed shewe shewen sheweth beautee beaute".split())
@@ -63,11 +64,23 @@ _LONG_A = frozenset({"cas", "caas"})
 # o next to m, n, u, v, w that keeps [ɔ].
 _NOT_CUP = frozenset(
     "on upon lond londe long longe longen song songe songes strong stronge wrong bond hond honde "
-    "fond noble rome"
+    "fond noble rome mone"
     .split()
 )
 # o that is [ʊ] for other reasons (modern cup / drought vowel).
 _O_UU = frozenset({"droghte", "corage"})
+# o before ld that stays short (spec: wolde, sholde, shulde).
+_LD_SHORT = frozenset("wolde wold sholde shold shulde shuld".split())
+# i / y short in an open syllable of a native word (modern [ɪ]).
+_SHORT_I = frozenset(
+    "lymes lyme lym lyvyng livyng lyven liven priketh prike priken yiven yive yeven given gyve "
+    "gyven"
+    .split()
+)
+# s between vowels that stays [s] (modern [s]: service, courtesy, justice).
+_S_VOICELESS = ("servys", "servis", "curteis", "justis", "justys", "paradis", "paradys")
+# Final ogh / ough that is [ɔu] (modern [oʊ]); elsewhere it is [uː].
+_OGH_OU = ("thogh", "though", "dogh", "dough")
 
 # French and Latin loans: stress the last full syllable; g before e/i/y is [dʒ].
 _FRENCH_STEMS = (
@@ -78,10 +91,14 @@ _FRENCH_STEMS = (
     "curteis", "compaign", "chivalr", "licou",
 )
 _FRENCH_WORDS = frozenset({"age", "coy", "cas"})
+_FRENCH_STEMS += ("bachel",)
 _FRENCH_SUFFIXES = (
     "our", "ours", "oun", "ouns", "ioun", "age", "ages", "ure", "ures", "aunce", "ence", "ance",
-    "itee", "tee", "ye", "yes", "able", "esse", "ous",
+    "itee", "tee", "ye", "yes", "able", "esse", "ous", "ice", "ices", "ier", "iers", "yer", "yers",
+    "yk", "ik", "ike", "yke",
 )
+# French agent nouns in -er / -ier: the e is a full [ɛ], not the ending -er.
+_FRENCH_ER = ("er", "ers")
 # Silent h of French loans.
 _H_SILENT = ("honou", "hono", "hour", "hoost", "habit", "humbl", "herit", "honest")
 # Latin or Greek names: Latin stress (index of the stressed vowel), no lengthening.
@@ -94,7 +111,8 @@ _SYNCOPE_VERSE = {"foweles": "fowles", "palmeres": "palmers", "sovereyn": "sovre
 # Unstressed native prefixes (and Latin in-), by word.
 _PREFIXES = ("with", "for", "be", "bi", "to", "a", "in")
 _PREFIXED = frozenset(
-    "bigynne bigan biforn bifore bifel bisyde bihynde biside bitwene bitwixe bicause forsake "
+    "bigynne begynne bigan began bigonne bigonnen biforn bifore bifel bisyde bihynde biside "
+    "bitwene bitwixe bicause forsake "
     "forgete agoon ago aboute above agayn ayeyn awey togidre togider withouten withinne inspired"
     .split()
 )
@@ -147,7 +165,7 @@ def analyze(text: str) -> list[Item]:
         nxt = tokens[idx + 1] if idx + 1 < len(tokens) else ""
         word = _word(tok, prev, nxt, verse)
         if word.syllables:
-            items.append(word)
+            items.append(Word(word.syllables, tok[0].isupper()))
     return items
 
 
@@ -186,9 +204,9 @@ def _word(raw: str, prev: str, nxt: str, verse: bool) -> Word:
     if "-" in low:
         prefix, root = low.split("-", 1)
         root = root.replace("-", "")
-    elif len(key) >= 4 and key[0] == "y" and key[1] not in _VOW:
+    elif len(key) >= 3 and key[0] == "y" and key[1] not in _VOW:
         prefix, root = "y", key[1:]
-    elif key in _PREFIXED:
+    elif _lex(key, _PREFIXED):
         prefix = next(p for p in _PREFIXES if key.startswith(p))
         root = key[len(prefix):]
     else:
@@ -208,6 +226,8 @@ def _word(raw: str, prev: str, nxt: str, verse: bool) -> Word:
     if not nuclei:
         return Word(())
     _mark_endings(segs, nuclei)
+    if french and key.endswith(_FRENCH_ER) and not key.endswith(("eer", "eers")):
+        segs[nuclei[-1]].ending_e = False
 
     root_nuclei = [i for i in nuclei if i >= root_start] or nuclei
     if latin:
@@ -221,13 +241,15 @@ def _word(raw: str, prev: str, nxt: str, verse: bool) -> Word:
         main = root_nuclei[0]
 
     for i in nuclei:
-        segs[i].ph = _vowel(segs, i, main, key, french, latin)
+        segs[i].ph = _vowel(segs, i, main, key, french, latin, root)
     _consonants(segs, key)
 
     if _elides(nxt) and segs[-1].kind == "V" and segs[-1].final_e:
         segs.pop()
         if len(segs) >= 2 and segs[-1].kind == "C" and segs[-1].ph == segs[-2].ph:
             segs.pop()  # thanne he → [ˈðan]: no geminate is left at the word end
+        if segs[-1].kind == "C" and segs[-1].ph == "ð":
+            segs[-1].ph = "θ"  # trouthe and → [ˈtruːθ and]: th is [θ] at the end
 
     return _syllabify(segs, main, root_start, stressed=key not in _CLITICS)
 
@@ -244,7 +266,8 @@ def _fixed(ipa: str, key: str) -> Word:
 def _is_french(key: str) -> bool:
     if key in _FRENCH_WORDS or key.startswith(_FRENCH_STEMS):
         return True
-    groups = len(re.findall(r"[aeiouy]+", key))
+    bare = key.replace("qu", "q")
+    groups = len(re.findall(r"[aeiouy]+", bare)) + len(re.findall(r"(?<=[^aeiouy])[iy](?=[aeo])", bare))
     return groups >= 2 and key.endswith(_FRENCH_SUFFIXES)
 
 
@@ -333,7 +356,11 @@ def _scan(s: str, french: bool, key: str, segs: list[_Seg]) -> None:
                 vowel("eu", 2)
             elif pair in ("oi", "oy"):
                 vowel("oi", 2)
-            elif pair == "ie" and i + 2 == n and any(x.kind == "V" for x in segs):
+            elif pair == "ie" and i + 2 == n and any(x.kind == "V" for x in segs) and not (
+                french and sum(x.kind == "V" for x in segs) >= 2
+            ):
+                # Final ie is unstressed [ɪ], except the stressed -ie of a longer
+                # French loan: chivalrie [tʃɪ.valˈriː.ə], curteisie.
                 vowel("ie", 2)
             else:
                 vowel(c, 1)
@@ -380,7 +407,11 @@ def _scan(s: str, french: bool, key: str, segs: list[_Seg]) -> None:
         elif c == "c" and d == "c":
             cons("k", "s" if e in _FRONT and e else "k"); step = 2
         elif c == "c":
-            cons("s" if d and d in _FRONT else "k")
+            if d and d in _FRONT:
+                if not (i and s[i - 1] == "s"):  # sc before e, i, y is one [s]: science
+                    cons("s")
+            else:
+                cons("k")
         elif c == "g":
             if french and d and d in _FRONT:
                 cons("dʒ")
@@ -402,7 +433,10 @@ def _scan(s: str, french: bool, key: str, segs: list[_Seg]) -> None:
                 cons("s", "s"); step = 2
             else:
                 prev = s[i - 1] if i else ""
-                voiced = prev and prev in _VOW and d and d in _VOW
+                voiced = (
+                    prev and prev in _VOW and d and d in _VOW
+                    and not key.startswith(_S_VOICELESS)
+                )
                 cons("z" if voiced else "s")
         elif c == d and c in "bdfklmnprtvz":
             cons(c, c); step = 2
@@ -427,7 +461,12 @@ def _mark_endings(segs: list[_Seg], nuclei: list[int]) -> None:
 # --- vowels and consonants in context ----------------------------------------
 
 
-def _vowel(segs: list[_Seg], i: int, main: int, key: str, french: bool, latin: bool) -> str:
+def _vowel(
+    segs: list[_Seg], i: int, main: int, key: str, french: bool, latin: bool, root: str
+) -> str:
+    def lex(table: frozenset[str]) -> bool:
+        return _lex(key, table) or (root != key and _lex(root, table))
+
     seg = segs[i]
     g = seg.g
     foll: list[str] = []
@@ -438,7 +477,9 @@ def _vowel(segs: list[_Seg], i: int, main: int, key: str, french: bool, latin: b
     next_v = j < len(segs)
     open_ = not foll or (len(foll) == 1 and next_v and not segs[i + 1].closes)
     before_gh = bool(foll) and foll[0] == "gh"
-    cluster = tuple(foll[:2])
+    # A homorganic group (ld, nd, mb) lengthens only when no third consonant follows.
+    cluster = tuple(foll) if len(foll) == 2 else ()
+    final_gh = foll == ["gh"] and j == len(segs)  # ynogh, lough: word-final gh
 
     if g == "ai":
         return "æi"
@@ -447,17 +488,19 @@ def _vowel(segs: list[_Seg], i: int, main: int, key: str, french: bool, latin: b
     if g == "oi":
         return "ɔi"
     if g == "eu":
-        return "ɛu" if _lex(key, _EU_OPEN) else "iu"
+        return "ɛu" if lex(_EU_OPEN) else "iu"
+    if g in ("o", "ou") and final_gh:
+        return "ɔu" if key.endswith(_OGH_OU) else "uː"
     if g == "ou":
         if french:
             return "uː"
-        return "ɔu" if before_gh or _ou_open(key) else "uː"
+        return "ɔu" if before_gh or _ou_open(key) or _ou_open(root) else "uː"
     if g == "aa":
         return "aː"
     if g == "ee":
-        return "ɛː" if _lex(key, _OPEN_E) else "eː"
+        return "ɛː" if lex(_OPEN_E) else "eː"
     if g == "oo":
-        return "ɔː" if _lex(key, _OPEN_O) else "oː"
+        return "ɔː" if lex(_OPEN_O) else "oː"
     if g == "ie" or seg.prefix:
         return "ɪ"
     if latin:
@@ -465,34 +508,55 @@ def _vowel(segs: list[_Seg], i: int, main: int, key: str, french: bool, latin: b
 
     if i != main:
         if g == "e":
-            return "ə" if i > main else "ɛ"
+            if i > main:
+                return "ə"
+            # A pretonic e after the first syllable, in an open syllable, is [ə]: bacheler.
+            first = next(k for k, s in enumerate(segs) if s.kind == "V")
+            return "ə" if i != first and open_ and foll else "ɛ"
         if g in "iy":
-            return "ɪ"
+            # In hiatus right before the stressed vowel: lioun [liˈuːn], squier.
+            return "i" if not foll and j == main else "ɪ"
         if g == "a":
             return "a"
         if g == "o":
-            return "ʊ" if key in _O_UU else "ɔ"
+            if key in _O_UU:
+                return "ʊ"
+            # also: the o of a final so / go keeps its length.
+            if not foll and not next_v and key[-2:] in _OPEN_O:
+                return "ɔː"
+            return "ɔ"
         return "iu" if french and open_ else "ʊ"
 
-    long_ok = (open_ or seg.long) and not before_gh
+    # A stop or f plus l or r begins the next syllable, so the vowel is open: table.
+    muta = (
+        len(foll) == 2 and next_v and foll[0] in _STOP_F and foll[1] in ("l", "r")
+        and not segs[i + 1].closes
+    )
+    long_ok = (open_ or seg.long or (muta and french and g in "aeo")) and not before_gh
     if g == "a":
         return "aː" if long_ok or key in _LONG_A else "a"
     if g == "e":
         if long_ok:
-            return "ɛː" if _lex(key, _OPEN_E) else "eː"
+            return "ɛː" if lex(_OPEN_E) else "eː"
+        if cluster == ("l", "d"):
+            return "eː"  # feld, yelde
         return "ɛ"
     if g in "iy":
-        if not before_gh and (long_ok or cluster in (("l", "d"), ("n", "d"), ("m", "b")) or _lex(key, _LONG_I)):
+        if before_gh or lex(_SHORT_I):
+            return "ɪ"
+        if long_ok or cluster in (("l", "d"), ("n", "d"), ("m", "b")) or lex(_LONG_I):
             return "iː"
         return "ɪ"
     if g == "o":
-        near = {segs[i - 1].ph if i else "", segs[i + 1].ph if i + 1 < len(segs) else ""}
-        if key in _O_UU or (near & {"m", "n", "w", "v"} and key not in _NOT_CUP):
+        prv = segs[i - 1].ph if i else ""
+        nxt = segs[i + 1].ph if i + 1 < len(segs) else ""
+        cup = prv in ("m", "n", "v") or nxt in ("m", "n", "w", "v")
+        if key in _O_UU or (cup and not lex(_NOT_CUP) and not lex(_OPEN_O)):
             return "ʊ"
         if cluster == ("l", "d"):
-            return "ɔː"
+            return "ɔ" if key in _LD_SHORT else "ɔː"
         if long_ok:
-            return "ɔː" if _lex(key, _OPEN_O) else "oː"
+            return "ɔː" if lex(_OPEN_O) else "oː"
         return "ɔ"
     return "iu" if french and open_ else "ʊ"
 

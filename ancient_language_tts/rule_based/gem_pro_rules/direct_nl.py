@@ -2,7 +2,7 @@
 
 Reads the written word (`analysis`), then writes each letter the way
 `respelling/nl.txt` writes the sound behind it: u is oe, ī is ie, ē and ō
-are ê and ô, þ is t, non-initial h is ch, a short stressed a/e/i in an open
+are ê and ô, þ is t, h is ch, a short stressed a/e/i in an open
 syllable doubles the next consonant, and the stressed vowel takes an acute
 when an unstressed prefix comes first.
 """
@@ -15,7 +15,7 @@ from .analysis import Unit
 _PLAIN = {"p": "p", "t": "t", "k": "k", "m": "m", "n": "n", "l": "l", "r": "r",
           "s": "s", "f": "f", "þ": "t", "z": "z", "w": "w", "j": "j", "kw": "kw"}
 _FRIC = {"b": ("b", "v"), "d": ("d", "d"), "g": ("g", "g"), "gw": ("gw", "gw"),
-         "h": ("h", "ch"), "hw": ("hw", "chw")}
+         "h": ("ch", "ch"), "hw": ("chw", "chw")}
 _DIPH = {"eu": "eeuw", "iu": "ieuw", "ou": "ôw", "oi": "ooi", "ei": "ei"}
 
 _ACUTE = {"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú"}
@@ -26,7 +26,6 @@ _DIGRAPHS = frozenset({"aa", "ee", "oo", "uu", "ie", "ei", "ai", "eu", "ui", "oe
 def to_dutch(text: str) -> str:
     """Respell Proto-Germanic `text` as Dutch, with no IPA step."""
     out: list[str] = []
-    sentence = True
     for token in analysis.tokens(text):
         mark = analysis.pause(token)
         if mark:
@@ -34,15 +33,13 @@ def to_dutch(text: str) -> str:
                 out[-1] += mark
             else:
                 out.append(mark)
-            if mark in ".!?":
-                sentence = True
             continue
         spelled = _word(analysis.analyze(token))
         if not spelled:
             continue
-        if sentence:
+        # Keep the capitals of the original text.
+        if token.lstrip("*-")[:1].isupper():
             spelled = spelled[0].upper() + spelled[1:]
-            sentence = False
         out.append(spelled)
     return " ".join(out)
 
@@ -59,7 +56,7 @@ def _no_double(u: Unit) -> bool:
 
 
 def _ch(u: Unit) -> bool:
-    return u.base in ("h", "hw") and u.fric
+    return u.base in ("h", "hw")
 
 
 def _word(word: analysis.Word) -> str:
@@ -103,9 +100,13 @@ def _word(word: analysis.Word) -> str:
             i += 2
             continue
         text = _cons(u)
-        if u.base in ("g", "gw") and prev is not None and prev.base == "n" and prev.fric \
-                and nxt is not None and nxt.nucleus:
-            text = "g" + text
+        if u.base == "hw" and i:
+            text = "ch"  # inside a word /xʷ/ is ch, with no w
+        after_ng = prev is not None and prev.base == "n" and prev.fric
+        if u.base in ("g", "gw") and after_ng and nxt is not None and nxt.nucleus:
+            text = "gg"  # ngg between vowels; gw loses its w there
+        elif u.base == "gw" and after_ng:
+            text = "g"
         elif double_next and text:
             text = text[0] + text
         double_next = False

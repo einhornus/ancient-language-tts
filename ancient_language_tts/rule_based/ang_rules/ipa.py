@@ -29,6 +29,9 @@ _VOICE = {"f": "v", "s": "z", "θ": "ð"}
 _VOICED_C = frozenset({"m", "n", "ŋ", "l", "r", "w", "j", "b", "d", "g", "ɣ",
                        "v", "z", "ð", "dʒ"})
 _STOPS_F = frozenset({"p", "b", "t", "d", "k", "g", "f"})
+_NO_ONSET = frozenset({("t", "l"), ("d", "l")})  # never begin a syllable
+_BOUNDARY_BEFORE = frozenset({"b", "d", "g", "dʒ"})
+_BOUNDARY_AFTER = frozenset({"b", "g", "dʒ"})
 
 _MACRON, _ACUTE, _DOT = "̄", "́", "̇"
 _HYPHENS = "-‐‑"
@@ -39,10 +42,15 @@ _BASE_MAP = {"ð": "þ", "ƿ": "w", "ȝ": "g", "v": "f", "z": "s"}
 # Unstressed monosyllables: articles/demonstratives, prepositions,
 # conjunctions, the particle þe, the negative ne.
 _FUNCTION = frozenset({
-    "se", "sēo", "þæt", "þā", "þām", "þǣm", "þæs", "þȳ", "þon",
+    "se", "sē", "sēo", "þæt", "þā", "þām", "þǣm", "þæs", "þȳ", "þon",
     "on", "in", "tō", "of", "mid", "æt", "be", "for", "fram", "from", "wiþ", "ymb",
     "and", "ond", "ac", "gif", "swā", "þe", "ne",
 })
+# Demonstratives and adverbs among them are stressed at a sentence start
+# (Þæt wæs gōd cyning! Þā cōm. Swā sċeal).
+_INITIAL_STRESS = frozenset({"se", "sē", "sēo", "þæt", "þā", "þām", "þǣm", "þæs", "þȳ", "þon", "swā"})
+# Two-syllable prepositions, unstressed like the others.
+_FUNCTION_2 = frozenset({"under", "æfter"})
 # Possessives: unstressed before their noun, stressed after it.
 _POSSESSIVE = frozenset({"mīn", "þīn", "his", "sīn", "ūre", "ēower", "hiera",
                          "hire", "hira", "heora", "ūser", "uncer", "incer"})
@@ -60,7 +68,7 @@ _LEXICON = (
 _FIRST_ELEMENTS = (
     "ġēar þēod heofon mōd wuldor ēad gār middan eorþ folc gūþ hilde hild wīġ "
     "beadu ealdor ælf æl frēo hēah god gold mann man land sige wīn wine hūs "
-    "sunnan wæl woruld worold ēþel cyning cyne wæter eorl"
+    "sunnan wæl woruld worold ēþel cyning cyne wæter eorl meodo meodu mearc"
 ).split()
 
 # Prefixes: (bare form, class, index of a vowel that must be long or -1).
@@ -69,7 +77,7 @@ _PREFIXES = (
     ("under", "v", -1), ("ofer", "v", -1), ("and", "s", -1), ("ond", "s", -1),
     ("for", "u", -1), ("wiþ", "v", -1), ("ymb", "v", -1), ("æt", "v", -1),
     ("to", "v", 1), ("ut", "v", 0), ("ge", "u", -1), ("be", "u", -1),
-    ("un", "s", -1), ("ed", "s", -1), ("of", "v", -1), ("on", "v", -1),
+    ("un", "s", -1), ("ed", "s", -1), ("of", "u", -1), ("on", "v", -1),
     ("a", "v", 0),
 )
 _PREFIX_FORMS = frozenset(p[0] for p in _PREFIXES)
@@ -85,6 +93,12 @@ _VERBAL = ("ian", "an", "ode", "ede", "ade", "de", "te", "on", "aþ", "eþ", "i�
 # o before a nasal stays o in these.
 _NO_O_TO_A = frozenset({"þonne", "þone", "hwonne", "ponne"})
 _SK_WORDS = ("discipul",)  # Latin loans keep [sk]
+# Stems where eo after ġ/sċ is only a spelling for a vowel back from the start.
+_BACK_EO = ("sceold", "sceolon", "sceort", "geoc")
+_EO_U = ("geong", "geogu")  # ġeong, ġeoguþ: [u]
+# Weak verbs of the first class with a short front vowel before r: the i of
+# -ian is [j] (herian [ˈher.jɑn]).
+_RJ_STEMS = ("her", "ner", "wer", "fer", "swer", "styr", "byr", "hyr")
 _CG_AS_GG = ("docga", "docgan")
 
 _WORD_RE = re.compile(
@@ -156,7 +170,7 @@ def format_word(sylls: list[list[str]], stress: int | None) -> str:
 
 
 def analyse(text: str) -> list[tuple]:
-    """Words as ("w", syllables, stress) and pauses as ("p", mark)."""
+    """Words as ("w", syllables, stress, capital) and pauses as ("p", mark)."""
     text = unicodedata.normalize("NFC", text.strip())
     nfd = unicodedata.normalize("NFD", text)
     has_length = _MACRON in nfd or _ACUTE in nfd
@@ -176,9 +190,11 @@ def analyse(text: str) -> list[tuple]:
             items.append(("p", value))
             continue
         next_is_word = k + 1 < len(tokens) and tokens[k + 1][0] == "w"
-        word = _word(value, has_length, has_dots, next_is_word)
+        initial = k == 0 or tokens[k - 1] in (("p", "."), ("p", "!"), ("p", "?"))
+        word = _word(value, has_length, has_dots, next_is_word, initial)
         if word is not None:
-            items.append(("w", word[0], word[1]))
+            # The 4th field: the word begins with a capital in the source.
+            items.append(("w", word[0], word[1], value[:1].isupper()))
     return items
 
 
@@ -242,6 +258,7 @@ _LEX_BARE = {_bare(_entry(w)): w for w in _LEXICON}
 _LEX_KEYED = {_keyed(_entry(w)): w for w in _LEXICON}
 _FIRST = sorted((_entry(w) for w in _FIRST_ELEMENTS), key=len, reverse=True)
 _FUNCTION_BARE = frozenset(_bare(_entry(w)) for w in _FUNCTION)
+_INITIAL_BARE = frozenset(_bare(_entry(w)) for w in _INITIAL_STRESS)
 _POSSESSIVE_BARE = frozenset(_bare(_entry(w)) for w in _POSSESSIVE)
 
 
@@ -370,15 +387,27 @@ def _morph(letters: list[_L], bounds: set[int], has_length: bool) -> list[tuple[
 # ---------------------------------------------------------------- sounds
 
 def _palatal_marker(letters: list[_L], i: int, starts: set[int], no_dots: bool) -> bool:
-    """True when e at `i` follows ġ or initial sc and only marks the consonant."""
+    """True when eo at `i` follows ġ or initial sc and only marks the consonant."""
     if i == 0 or (i in starts):
         return False
     prev = letters[i - 1]
+    at = i - 1
     if prev.base == "g":
-        return prev.dotted or (no_dots and (i - 1) in starts)
-    if prev.base == "c" and i >= 2 and letters[i - 2].base == "s":
-        return (i - 2) in starts or prev.dotted
-    return False
+        palatal = prev.dotted or (no_dots and at in starts)
+    elif prev.base == "c" and i >= 2 and letters[i - 2].base == "s":
+        at = i - 2
+        palatal = at in starts or prev.dotted
+    else:
+        return False
+    stem = _bare(letters[at:])
+    return palatal and stem.startswith(_BACK_EO + _EO_U)
+
+
+def _ending_marker(letters: list[_L], i: int, elem_of: list[int]) -> bool:
+    """True when e at `i` sits between c/g and a back vowel of an ending (sēċeaþ)."""
+    if i < 2 or letters[i - 1].base not in ("c", "g"):
+        return False
+    return any(letters[k].base in VOWELS for k in range(i - 1) if elem_of[k] == elem_of[i])
 
 
 def _units(letters: list[_L], elem_of: list[int], starts: set[int], no_dots: bool) -> list[_U]:
@@ -391,8 +420,13 @@ def _units(letters: list[_L], elem_of: list[int], starts: set[int], no_dots: boo
             if (l.base == "e" and nxt is not None and nxt.base in "ao"
                     and elem_of[i + 1] == elem_of[i]):
                 long = l.long or nxt.long
-                if nxt.base == "o" and not long and _palatal_marker(letters, i, starts, no_dots):
-                    units.append(_U("V", "o", i, elem_of[i], ipa="o", diacritic_e=True))
+                if (not long and _ending_marker(letters, i, elem_of)) or (
+                        nxt.base == "o" and _palatal_marker(letters, i, starts, no_dots)):
+                    stem = _bare(letters[max(0, i - 2):i + 4])
+                    back = "u" if nxt.base == "o" and any(x in stem for x in _EO_U) else \
+                        _MONO[nxt.base]
+                    units.append(_U("V", nxt.base, i, elem_of[i], long=nxt.long,
+                                    ipa=back + ("ː" if nxt.long else ""), diacritic_e=True))
                 else:
                     ipa = (EA_LONG if long else EA) if nxt.base == "a" else (EO_LONG if long else EO)
                     units.append(_U("V", "e" + nxt.base, i, elem_of[i], long=long, ipa=ipa,
@@ -516,7 +550,9 @@ def _segments(units: list[_U], starts: set[int], no_dots: bool, bare: str) -> li
             j += 1
             continue
         if b == "h":
-            if start or prev is None:
+            # hw, hl, hr, hn after a consonant begin an element: ǣġhwylċ, misthlēoþum.
+            after_c = prev is not None and prev.kind == "C" and nb in ("w", "l", "r", "n")
+            if start or prev is None or after_c:
                 cluster = {"w": "ʍ", "l": "l" + VOICELESS, "r": "r" + VOICELESS,
                            "n": "n" + VOICELESS}.get(nb)
                 if cluster:
@@ -577,7 +613,8 @@ def _syllabify(segs: list[_S]) -> list[list[int]]:
             m = b - a - 1
             if m <= 1:
                 cut = a + 1
-            elif segs[b - 2].ipa in _STOPS_F and segs[b - 1].ipa in ("l", "r"):
+            elif (segs[b - 2].ipa in _STOPS_F and segs[b - 1].ipa in ("l", "r")
+                  and (segs[b - 2].ipa, segs[b - 1].ipa) not in _NO_ONSET):
                 cut = b - 2
             else:
                 cut = b - 1
@@ -586,13 +623,26 @@ def _syllabify(segs: list[_S]) -> list[list[int]]:
     return [list(range(edges[i], edges[i + 1])) for i in range(len(edges) - 1)]
 
 
-def _word(raw: str, has_length: bool, has_dots: bool, next_is_word: bool) -> Word | None:
+def _word(raw: str, has_length: bool, has_dots: bool, next_is_word: bool,
+          initial: bool = False) -> Word | None:
     letters, bounds = _letters(raw)
     if not letters:
         return None
     letters = _restore(letters, bounds, has_length, has_dots)
     if _bare(letters) == "ond":
         letters[0].base = "a"
+    root = _bare(letters)
+    for pre in ("ge", "be"):
+        if root.startswith(pre) and root[len(pre):].startswith(_RJ_STEMS):
+            root = root[len(pre):]
+            break
+    off = len(_bare(letters)) - len(root)
+    for stem in _RJ_STEMS:
+        k = off + len(stem)
+        if (root.startswith(stem) and k + 1 < len(letters) and letters[k].base == "i"
+                and letters[k + 1].base in "ae" and not letters[k - 2].long):
+            letters[k].base = "j"
+            break
     elems = _morph(letters, bounds, has_length)
     starts = {s for s, _ in elems}
     elem_of: list[int] = []
@@ -614,7 +664,10 @@ def _word(raw: str, has_length: bool, has_dots: bool, next_is_word: bool) -> Wor
     key = _keyed(letters) if has_length else bare
     func = _FUNCTION if has_length else _FUNCTION_BARE
     poss = _POSSESSIVE if has_length else _POSSESSIVE_BARE
-    unstressed = len(sylls) == 1 and (key in func or (key in poss and next_is_word))
+    unstressed = (len(sylls) == 1 and (key in func or (key in poss and next_is_word))
+                  or (len(sylls) == 2 and bare in _FUNCTION_2 and next_is_word and not initial))
+    if unstressed and initial and key in (_INITIAL_STRESS if has_length else _INITIAL_BARE):
+        unstressed = False
 
     # o before a nasal in a stressed root → ɑ.
     if not unstressed and bare not in _NO_O_TO_A:
@@ -642,13 +695,17 @@ def _word(raw: str, has_length: bool, has_dots: bool, next_is_word: bool) -> Wor
             stress = 0
             stressish.add(0)
 
-    # Voicing of f, s, þ.
+    # Voicing of f, s, þ, in a stressed or an unstressed syllable alike. A
+    # voiced stop before it (Ecg|þēow) or g, b, dʒ after it (Hrōþ|gār) is an
+    # element boundary the spelling does not show, so it stays voiceless.
     for k, s in enumerate(segs):
         if not s.cand or k == 0 or k == len(segs) - 1:
             continue
         before, after = segs[k - 1], segs[k + 1]
         voiced = lambda x: x.kind == "v" or x.ipa in _VOICED_C  # noqa: E731
-        if voiced(before) and voiced(after) and syl_of[k - 1] in stressish:
+        if before.ipa in _BOUNDARY_BEFORE or after.ipa in _BOUNDARY_AFTER:
+            continue
+        if voiced(before) and voiced(after):
             s.ipa = _VOICE[s.ipa]
 
     return [[segs[k].ipa for k in ks] for ks in sylls], stress

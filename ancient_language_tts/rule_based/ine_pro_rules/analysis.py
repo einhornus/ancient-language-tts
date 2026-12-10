@@ -254,6 +254,11 @@ def _laryngeals(phs: list[Ph]) -> None:
         p.syllabic = not beside
 
 
+def _is_vocalic(p: Ph) -> bool:
+    """A vowel, or a syllabic y / w ([i] [u])."""
+    return p.kind == "V" or (p.kind == "R" and p.base in "yw" and p.syllabic)
+
+
 def _surface(phs: list[Ph]) -> None:
     for k, p in enumerate(phs):
         prev, nxt = _neighbors(phs, k)
@@ -266,7 +271,9 @@ def _surface(phs: list[Ph]) -> None:
                         break
         elif p.kind == "R":
             if p.base in "yw" and not p.syllabic and prev is not None and prev.kind == "V":
-                p.glide = nxt is None or not nxt.nucleus
+                # A diphthong's second half unless a vowel follows (a syllabic
+                # resonant is not a vowel: *h₁néwn̥ [əʔˈneu̯.n̩]).
+                p.glide = nxt is None or not _is_vocalic(nxt)
             if p.base == "n" and not p.syllabic and nxt is not None and nxt.kind == "C":
                 p.velar = nxt.base in VELAR
         elif p.kind == "C" and p.base == "s":
@@ -282,7 +289,9 @@ def _syllabify(phs: list[Ph]) -> list[list[Ph]]:
     starts = [0]
     for a, b in zip(nuclei, nuclei[1:]):
         between = b - a - 1
-        starts.append(b - (1 if between >= 1 else 0))
+        # The last consonant opens the next syllable; a diphthong's glide
+        # stays in its own syllable.
+        starts.append(b - (1 if between >= 1 and not phs[b - 1].glide else 0))
     bounds = starts + [len(phs)]
     return [phs[bounds[i]:bounds[i + 1]] for i in range(len(starts))]
 

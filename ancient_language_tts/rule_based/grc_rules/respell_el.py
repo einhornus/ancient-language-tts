@@ -2,7 +2,8 @@
 
 Implements `data/grc/respelling/el.txt`: monotonic lowercase Greek with a
 tonos on every stressed syllable, aspirates as π τ κ, /d/ as ντ, /y/ as ι,
-no /h/, no doubled consonant letters, and a capital at each sentence start.
+/h/ as χ, no doubled consonant letters, and the capitals of the source
+text (or, without it, a capital at each sentence start).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ _VOWEL_LETTERS = {"a": "α", "ɛ": "ε", "e": "ε", "i": "ι", "y": "ι", "o": "
 _CONSONANTS = {
     "p": "π", "pʰ": "π", "t": "τ", "tʰ": "τ", "k": "κ", "kʰ": "κ",
     "d": "ντ", "β": "β", "ɣ": "γ", "ʝ": "γ", "ɸ": "φ", "ŋ": "γ", "g": "γ",
-    "s": "σ", "m": "μ", "n": "ν", "l": "λ", "r": "ρ", "h": "",
+    "s": "σ", "m": "μ", "n": "ν", "l": "λ", "r": "ρ", "h": "χ",
     "f": "φ", "v": "β", "x": "κ", "θ": "τ", "ð": "ντ", "j": "ι", "w": "ου",
 }
 _VOICED = frozenset({"β", "ɣ", "ʝ", "d", "m", "n", "l", "r", "b", "g", "ŋ", "v", "ð"})
@@ -31,18 +32,29 @@ class _Seg:
     stressed: bool
 
 
-def respell(ipa: str) -> str:
-    """Respell a Koine Greek IPA line in Modern Greek letters."""
+def respell(ipa: str, text: str | None = None) -> str:
+    """Respell a Koine Greek IPA line in Modern Greek letters.
+
+    With `text`, the source spelling of `ipa`, a word is capitalized where
+    the source word begins with a capital, and nowhere else. Without it,
+    each sentence start is capitalized.
+    """
+    raws = ipa.split()
+    capitals = _source_capitals(text, raws) if text else None
     out: list[str] = []
     sentence = True
-    for raw in ipa.split():
+    index = 0
+    for raw in raws:
         body = raw.rstrip(",.!?;")
         pauses = raw[len(body):]
         word = _word(body)
+        if body:
+            capital = capitals[index] if capitals is not None else sentence
+            index += 1
         if word:
-            if sentence:
+            if capital:
                 word = word[0].upper() + word[1:]
-                sentence = False
+            sentence = False
             out.append(word)
         for mark in pauses:
             if mark in _PAUSES and out:
@@ -50,6 +62,16 @@ def respell(ipa: str) -> str:
                 if mark in ".!?;":
                     sentence = True
     return " ".join(out)
+
+
+def _source_capitals(text: str, raws: list[str]) -> list[bool] | None:
+    """Whether each source word begins with a capital; None if unpaired."""
+    from ._greek import Word, tokenize
+
+    words = [w for w in tokenize(text) if isinstance(w, Word)]
+    if len(words) != sum(1 for raw in raws if raw.rstrip(",.!?;")):
+        return None
+    return [w.capital for w in words]
 
 
 def _parse(body: str) -> list[_Seg]:
