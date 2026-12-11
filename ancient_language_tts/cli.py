@@ -1,5 +1,7 @@
 """Command line. One subcommand per step of the pipeline.
 
+    ancient-language-tts translate "I sing of war and of a man" --target lat-ecc --source en
+    ancient-language-tts normalize "Arma uirumque cano" --source lat-ecc
     ancient-language-tts ipa "Arma virumque cano" --source lat-ecc --method llm
     ancient-language-tts respell "Caesar" --source lat-ecc --target it --method rules
     ancient-language-tts respell-ipa "ˈpʰi.los" --source grc --target el --method llm
@@ -26,6 +28,7 @@ from typing import Any
 from . import api, chunks, ipa_tokens, languages, rule_based, rules
 from .config import EFFORTS
 from .llm import ipa as llm_ipa
+from .llm import normalization as llm_normalization
 from .llm import respelling as llm_respelling
 
 
@@ -52,6 +55,27 @@ def _llm_settings(args: argparse.Namespace) -> dict[str, Any]:
         "cache_dir": args.cache_dir,
         "cache": False if args.no_cache else None,
     }
+
+
+def _translate(args: argparse.Namespace) -> int:
+    print(api.translate(
+        _load_text(args.text),
+        args.target,
+        source=args.source,
+        max_chars=args.max_chars,
+        **_llm_settings(args),
+    ))
+    return 0
+
+
+def _normalize(args: argparse.Namespace) -> int:
+    print(api.normalize(
+        _load_text(args.text),
+        args.source,
+        max_chars=args.max_chars,
+        **_llm_settings(args),
+    ))
+    return 0
 
 
 def _ipa(args: argparse.Namespace) -> int:
@@ -150,7 +174,9 @@ def _languages(_args: argparse.Namespace) -> int:
 
 
 def _rules(args: argparse.Namespace) -> int:
-    if args.target:
+    if args.normalize:
+        print(llm_normalization.system_prompt(args.source))
+    elif args.target:
         print(llm_respelling.system_prompt(args.source, args.target))
     else:
         print(llm_ipa.system_prompt(args.source))
@@ -213,6 +239,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-v", "--verbose", action="count", default=0, help="-v for each step, -vv for every prompt")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    p = sub.add_parser("translate", help="modern text → ancient text, transcreated (LLM only)")
+    p.add_argument("text", help="the passage, or a UTF-8 .txt file")
+    p.add_argument("--target", required=True, help="ancient-language code, e.g. lat-ecc")
+    p.add_argument("--source", help="the passage's language, a code or a name (default: the model identifies it)")
+    _add_llm(p)
+    _add_limit(p)
+    p.set_defaults(run=_translate)
+
+    p = sub.add_parser("normalize", help="ancient text in any convention → our spelling standard")
+    p.add_argument("text", help="the passage, or a UTF-8 .txt file")
+    p.add_argument("--source", required=True, help="ancient-language code, e.g. lat-ecc")
+    _add_llm(p)
+    _add_limit(p)
+    p.set_defaults(run=_normalize)
+
     p = sub.add_parser("ipa", help="ancient text → IPA")
     p.add_argument("text", help="the passage, or a UTF-8 .txt file")
     p.add_argument("--source", required=True, help="ancient-language code, e.g. lat-ecc")
@@ -255,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("rules", help="print the system prompt for a language or a pair")
     p.add_argument("source", help="ancient-language code")
     p.add_argument("target", nargs="?", help="modern-language code; omit to print the phonetic rules")
+    p.add_argument("--normalize", action="store_true", help="print the normalization prompt instead")
     p.set_defaults(run=_rules)
 
     args = parser.parse_args(argv)

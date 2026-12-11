@@ -7,10 +7,14 @@
 onto that spelling. `data/<ancient>/respelling/<modern>.examples.txt` shows
 that mapping as the original text, then the IPA, then the respelling. The
 pair file is what makes the second call depend on both languages.
+`data/<code>/texts.json` is the sample texts, written in our spelling
+standard: the examples of the normalization call. Those texts and the
+sentences of `examples.txt` are the examples of the translation call.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from . import languages
@@ -88,3 +92,36 @@ def pair_examples(source: str, target: str) -> str:
     if not (_DATA / relative).is_file():
         return ""
     return _read(relative)
+
+
+def standard_texts(source: str) -> list[str]:
+    """The sample texts of one ancient language, `data/<code>/texts.json`.
+
+    They are written in our academic standard, so they show the spelling,
+    the marks, and the notation a normalized text uses.
+    """
+    language = languages.ancient(source)
+    data = json.loads(_read(f"{language.code}/texts.json"))
+    if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+        raise ValueError(f"data/{language.code}/texts.json is not a list of strings")
+    return [item.strip() for item in data if item.strip()]
+
+
+def translation_examples(source: str) -> list[str]:
+    """The sentences of one ancient language that serve as translation examples.
+
+    The sample texts (`texts.json`), then each sentence of the to-IPA
+    examples (`examples.txt`) of three words or more that the texts do not
+    already hold. All are written in our spelling standard. Reconstructed
+    single words (with a leading asterisk) are left out: a translation is
+    running text, which carries no asterisks.
+    """
+    language = languages.ancient(source)
+    found = list(standard_texts(language.code))
+    for line in examples(language.code).splitlines():
+        original = line.split(" → ", 1)[0].strip()
+        if " → " not in line or "*" in original or len(original.split()) < 3:
+            continue
+        if original not in found:
+            found.append(original)
+    return found

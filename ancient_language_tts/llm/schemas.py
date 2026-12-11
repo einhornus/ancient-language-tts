@@ -344,3 +344,328 @@ class RespellRevision(BaseModel):
             "stressed syllable. No IPA, no notes, no markdown."
         )
     )
+
+
+class NormalizedText(BaseModel):
+    conventions: str = Field(
+        description=(
+            "Directed reasoning before any word is rewritten. Cover, in "
+            "order: which conventions this passage follows (letters, "
+            "transliteration, length marks, accent or tone marks, "
+            "breathings, asterisks, older notations) and, for each one "
+            "that differs from our standard, the form the examples give "
+            "it. No line in this field."
+        )
+    )
+    words: str = Field(
+        description=(
+            "Directed reasoning from the conventions of the previous step, "
+            "before the line is written. Cover, in order: each word whose "
+            "spelling changes, its form in our standard, and the marks it "
+            "takes there (which vowels are long, which syllable or vowel "
+            "carries the accent and which accent), with the grammatical or "
+            "dictionary fact that settles each mark. Name the words that "
+            "already follow the standard and stay as they are. No line in "
+            "this field."
+        )
+    )
+    text: str = Field(
+        description=(
+            "The normalized passage, written after that reasoning, from the "
+            "words of the previous step. The same words in the same order, "
+            "spelled and marked the way our standard writes them. Keep the "
+            "capitals and the punctuation of the passage. No translation, "
+            "no IPA, no notes, no markdown."
+        )
+    )
+
+
+class NormalizeScore(BaseModel):
+    spelling: str = Field(
+        description=(
+            "Directed reasoning before any later criterion and before any "
+            "score. Cover, in order: for each word, whether its letters and "
+            "notation are the ones our standard writes, as the examples "
+            "show it; each variant letter or older "
+            "notation still left in the line. No score in this field."
+        )
+    )
+    marks: str = Field(
+        description=(
+            "Directed reasoning from the spelling of the previous step, "
+            "before any later criterion and before any score. Cover, in "
+            "order: for each word, the length marks, accent or tone marks, "
+            "breathings, and other diacritics this line writes, and the "
+            "ones the word takes in our standard; each mark missing, "
+            "wrong, or on the wrong vowel. No score in this field."
+        )
+    )
+    fidelity: str = Field(
+        description=(
+            "Directed reasoning from the marks of the previous step, "
+            "before any score. Cover, in order: whether the line has the "
+            "same words as the passage in the same order; any word "
+            "translated, modernized, replaced by a daughter-language form, "
+            "added, or dropped; whether capitals and punctuation are kept; "
+            "anything present that is not the passage. No score in this "
+            "field."
+        )
+    )
+    spelling_score: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "How far the letters and notation follow our standard, 0-100, "
+            "scored after the reasoning above. 100 means every word is "
+            "spelled the way the standard writes it. Below 30 means the "
+            "line still follows another convention."
+        ),
+    )
+    marks_score: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "How far the diacritics are the ones our standard gives each "
+            "word, 0-100, scored after the spelling score. 100 means every "
+            "length, accent, and other mark is present and correct. Below "
+            "30 means marks are missing or wrong on most words."
+        ),
+    )
+    fidelity_score: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "How faithfully the line keeps the passage, 0-100, scored after "
+            "the marks score. 100 means the same words in the same order, "
+            "with their capitals and punctuation. Below 30 means a word "
+            "translated, modernized, added, or dropped, or something that "
+            "is not the passage."
+        ),
+    )
+    verdict: str = Field(
+        description=(
+            "One sentence, written after the three scores, on whether this "
+            "line should be accepted. No number in this field."
+        )
+    )
+
+
+class NormalizeRevision(BaseModel):
+    faults: str = Field(
+        description=(
+            "Directed reasoning before any word is rewritten. Cover, in "
+            "order: each mistake the assessment names; whether the examples, "
+            "the grammar, or the passage confirm that it is a mistake; which "
+            "words the assessment leaves standing. No line in this field."
+        )
+    )
+    words: str = Field(
+        description=(
+            "Directed reasoning from the faults of the previous step, "
+            "before the line is written. Cover, in order: each word whose "
+            "spelling or marks change, its form in our standard, and the "
+            "fact that settles each mark, with each confirmed fault "
+            "corrected and each word the assessment leaves standing kept. "
+            "No line in this field."
+        )
+    )
+    text: str = Field(
+        description=(
+            "The corrected passage, written after that reasoning, from the "
+            "words of the previous step. The same words in the same order, "
+            "spelled and marked the way our standard writes them. Keep the "
+            "capitals and the punctuation of the passage. No translation, "
+            "no IPA, no notes, no markdown."
+        )
+    )
+
+
+class ExampleGloss(BaseModel):
+    number: int = Field(description="The number of the line, exactly as given.")
+    text: str = Field(
+        description=(
+            "That line in the modern language, as a fluent native speaker "
+            "would say it today. No notes, no quotation marks."
+        )
+    )
+
+
+class ExampleGlosses(BaseModel):
+    glosses: list[ExampleGloss] = Field(
+        description="One entry for every numbered line, in the order given."
+    )
+
+
+class TranslatedText(BaseModel):
+    sense: str = Field(
+        description=(
+            "Directed reasoning before any ancient word is chosen. Cover, in "
+            "order: what the passage says, thought by thought; its tone, "
+            "register, and intent; each modern idiom, concept, object, or "
+            "turn of phrase that the ancient language has no direct "
+            "equivalent for. No ancient text in this field."
+        )
+    )
+    idiom: str = Field(
+        description=(
+            "Directed reasoning from the sense of the previous step, before "
+            "any word form is settled. Cover, in order: how a native author "
+            "of that time would put each thought; the native idiom, period "
+            "equivalent, or circumlocution for each item the previous step "
+            "named; the sentence structure, word order, connectives, and "
+            "particles the language prefers here, as the examples use them; "
+            "where the modern structure is dropped. No full line in this field."
+        )
+    )
+    words: str = Field(
+        description=(
+            "Directed reasoning from the idiom of the previous step, before "
+            "the line is written. Cover, in order: each word of the line, "
+            "its lemma, and the exact form the grammar requires (case, "
+            "number, gender, person, tense, mood, agreement); the spelling "
+            "and marks our standard gives it, as the examples write them; "
+            "for a reconstructed language, the root and derivation behind "
+            "any word the examples do not attest. No full line in this field."
+        )
+    )
+    text: str = Field(
+        description=(
+            "The text in the ancient language, written after that "
+            "reasoning, from the words of the previous step, in the stated "
+            "shape. Nothing else: no translation, no notes, no "
+            "alternatives, no markdown."
+        )
+    )
+
+
+class TranslationScore(BaseModel):
+    authenticity: str = Field(
+        description=(
+            "Directed reasoning before any later criterion and before any "
+            "score. Cover, in order: whether a native author of that time "
+            "would have written this; each phrase calqued from the modern "
+            "passage; each word that is anachronistic, invented, or "
+            "unattested where a native word exists; whether the word "
+            "order, sentence structure, connectives, and style are the "
+            "language's own, as the examples show them. No score in this field."
+        )
+    )
+    grammar: str = Field(
+        description=(
+            "Directed reasoning from the authenticity of the previous step, "
+            "before any later criterion and before any score. Cover, in "
+            "order: for each word, whether its form is the one the grammar "
+            "requires (case, number, gender, person, tense, mood, "
+            "agreement, government); whether it is spelled and marked the "
+            "way our standard writes it, as the examples show. No score in "
+            "this field."
+        )
+    )
+    meaning: str = Field(
+        description=(
+            "Directed reasoning from the grammar of the previous step, "
+            "before any later criterion and before any score. Cover, in "
+            "order: each thought of the passage and whether the line "
+            "conveys it, with its tone and intent; each thought lost, "
+            "reversed, or added. A restructured sentence, a native idiom, "
+            "or a period equivalent in place of a modern item is not a "
+            "fault. No score in this field."
+        )
+    )
+    format: str = Field(
+        description=(
+            "Directed reasoning from the meaning of the previous step, "
+            "before any score. Cover, in order: whether the line is only "
+            "text in the ancient language; any gloss, note, alternative, "
+            "bracket, quotation mark, markdown, or modern word left "
+            "untranslated; whether capitals and punctuation follow the "
+            "examples. No score in this field."
+        )
+    )
+    authenticity_score: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "How far the line reads as native text of that time, 0-100, "
+            "scored after the reasoning above. 100 means a native author "
+            "could have written it. Below 30 means a sentence only a modern "
+            "speaker would build, or an invented or anachronistic word "
+            "where a native one exists."
+        ),
+    )
+    grammar_score: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "How far every form is grammatical and spelled in our standard, "
+            "0-100, scored after the authenticity score. 100 means every "
+            "form and mark is right. Below 30 means ungrammatical forms or "
+            "another spelling convention."
+        ),
+    )
+    meaning_score: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "How far the line conveys the passage's thoughts, tone, and "
+            "intent, 0-100, scored after the grammar score. 100 means "
+            "nothing is lost or changed in sense. Below 30 means a central "
+            "thought is lost or reversed."
+        ),
+    )
+    format_score: int = Field(
+        ge=0,
+        le=100,
+        description=(
+            "How far the line is only the ancient text, written the way the "
+            "examples write a line, 0-100, scored after the meaning score. "
+            "100 means the writing matches. Below 30 means a gloss, a note, "
+            "an alternative, or something that is not the line."
+        ),
+    )
+    verdict: str = Field(
+        description=(
+            "One sentence, written after the four scores, on whether this "
+            "line should be accepted. No number in this field."
+        )
+    )
+
+
+class TranslationRevision(BaseModel):
+    faults: str = Field(
+        description=(
+            "Directed reasoning before any word is rewritten. Cover, in "
+            "order: each mistake the assessment names; whether the "
+            "grammar, the examples, or the passage confirm that it is a "
+            "mistake; which parts of the line the assessment leaves "
+            "standing. No line in this field."
+        )
+    )
+    idiom: str = Field(
+        description=(
+            "Directed reasoning from the faults of the previous step, "
+            "before any word form is settled. Cover, in order: for each "
+            "confirmed fault of idiom, structure, or vocabulary, how a "
+            "native author of that time would put that thought instead; "
+            "the parts of the line that stay as they are. No full line in "
+            "this field."
+        )
+    )
+    words: str = Field(
+        description=(
+            "Directed reasoning from the idiom of the previous step, before "
+            "the line is written. Cover, in order: each word that changes, "
+            "its lemma, the exact form the grammar requires, and the "
+            "spelling and marks our standard gives it, with each confirmed "
+            "fault corrected and each word the assessment leaves standing "
+            "kept. No full line in this field."
+        )
+    )
+    text: str = Field(
+        description=(
+            "The corrected text in the ancient language, written after "
+            "that reasoning, from the words of the previous step, in the "
+            "stated shape. Nothing else: no translation, no notes, no "
+            "alternatives, no markdown."
+        )
+    )

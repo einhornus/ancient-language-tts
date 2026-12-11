@@ -46,6 +46,8 @@ There is no single "do everything" call. Each step is its own function, and `met
 
 | Step | Function | `method="llm"` | `method="rules"` |
 |---|---|---|---|
+| modern text → ancient text (optional) | `translate(text, target, source=None)` | the tier transcreates it into the ancient language, in our spelling standard | — |
+| ancient text in any convention → our standard (optional) | `normalize(text, source)` | the tier restores the spelling and marks of our examples (macrons, accents, letters) | — |
 | ancient text → IPA | `to_ipa(text, source, method)` | the tier transcribes (step 1 below) | the language's rule engine; does not depend on a modern language |
 | ancient text → modern spelling | `respell(text, source, modern_lang, method)` | `to_ipa` then `respell_ipa`, piece by piece | direct spelling rules, no IPA step |
 | IPA → modern spelling | `respell_ipa(pieces, source, modern_lang, method)` | the tier respells (step 2 below) | the rule engine's IPA table |
@@ -142,6 +144,8 @@ LLM answers are cached under `.cache/ancient-language-tts/llm/`, and the audio u
 ## CLI
 
 ```bash
+ancient-language-tts translate "I sing of war and of a man" --target lat-ecc --source en
+ancient-language-tts normalize "Arma uirumque cano" --source lat-ecc           # → Arma virumque canō
 ancient-language-tts ipa "φίλος" --source grc                                  # LLM (default)
 ancient-language-tts ipa "φίλος" --source grc --method rules
 ancient-language-tts ipa "φίλος" --source grc --tokens                        # the token list as JSON
@@ -154,6 +158,7 @@ ancient-language-tts speak "Cèssar" --target it --out out/caesar.mp3
 ancient-language-tts languages              # codes, LLM pair files, rule engines
 ancient-language-tts rules lat-ecc          # the IPA system prompt
 ancient-language-tts rules lat-ecc it       # the respelling system prompt
+ancient-language-tts rules lat-ecc --normalize   # the normalization system prompt
 ```
 
 `-v` prints each step. `-vv` prints every prompt and answer. A positional argument that points at a `.txt` or `.md` file is read as UTF-8.
@@ -161,6 +166,8 @@ ancient-language-tts rules lat-ecc it       # the respelling system prompt
 ## Python API
 
 ```python
+alt.translate(text, target, *, source=None, tier="high", effort="ultra", **settings) -> str
+alt.normalize(text, source, *, tier="high", effort="ultra", **settings) -> str
 alt.to_ipa(text, source, method="llm", *, tier="high", effort="ultra", **settings) -> list[Chunk]
 alt.respell(text, source, modern_lang="en", method="llm", *, tier="high", effort="ultra", **settings) -> str
 alt.respell_ipa(pieces: list[Chunk], source, modern_lang="en", method="llm", *, tier="high", effort="ultra", **settings) -> str
@@ -168,7 +175,8 @@ alt.speak(respelled_text, modern_lang="en", voice=None, *, output=None, seed=Non
 ```
 
 - `source` is an ancient-language code: `lat-ecc`, `grc`, `eme`, `enm`, `ang`, `gem-pro`, `ine-pro`, `sla-pro`.
-- `method` is `"llm"` or `"rules"`. `"rules"` makes no OpenRouter call.
+- `method` is `"llm"` or `"rules"`. `"rules"` makes no OpenRouter call. `translate` and `normalize` are LLM only.
+- `translate` takes a passage in a modern language (`source` is a code such as `"en"` or a name such as `"German"`; left out, the model identifies it) and transcreates it: the line should read as native text of that time, not word for word. Its examples are `data/<code>/texts.json` and the sentences of `examples.txt`, each glossed once into the passage's language by the first model of the tier. `normalize` takes an ancient passage in another edition's convention and rewrites the same words into the spelling and marks of `data/<code>/texts.json`. Both return a line ready for `to_ipa`; `score_translation`, `improve_translation`, `score_normalization`, and `improve_normalization` work like `score_ipa` and `improve_ipa`.
 - `effort` is `"ultra"`, `"high"`, `"medium"`, `"low"`, or `"basic"` (see the table above).
 - IPA is always a list of tokens (see [IPA tokens](#ipa-tokens)). `score_ipa` and `improve_ipa` take one.
 - `to_ipa` returns the passage as chunks, one per piece it was cut into (see `max_chars`): `[{"text": "Arma virumque cano.", "ipa": ["ˈ", "a", "r", ...]}, ...]`. `respell_ipa` takes that list, so each piece of IPA is respelled with the text it came from; the LLM uses the text for word boundaries only. `alt.chunks.join_ipa(pieces)` joins the chunks into one token list.
@@ -208,6 +216,7 @@ Progress goes to the `ancient_language_tts` logger. Set `ancient_language_tts.ll
 |---|---|
 | `data/<code>/phonology.txt` | How to turn that ancient language into IPA. For a modern language, how its voice reads spelling. |
 | `data/<code>/examples.txt` | Worked passages in that ancient language and the IPA the rules require. The IPA prompt tells the model to learn the decisions they make and apply them. |
+| `data/<code>/texts.json` | Sample texts written in our spelling standard. They are the examples of `normalize`, and with the sentences of `examples.txt`, of `translate`. |
 | `data/<code>/phonemes.json` | A JSON list of that language's phonemes, the only sounds an IPA token may be (the `Symbols` section of `phonology.txt`). The IPA prompt lists them. |
 | `data/<code>/zipa.json` | How the phone recognizer's tokens (`data/zipa_tokens.json`) map onto that language's phonemes, for `check.hear`. |
 | `data/<code>/respelling/<modern>.txt` | Which of the modern spellings stands in for each sound of `<code>`. |

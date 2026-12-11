@@ -1,5 +1,7 @@
 """The public pipeline, one function per step.
 
+    text = translate("In the beginning was the Word", "grc", source="en")  # modern → ancient (LLM only)
+    text = normalize(text, "grc", tier="low")  # into our spelling standard (LLM only)
     pieces = to_ipa(text, "grc", method="llm", tier="low")
     # [{"text": "φίλος.", "ipa": ["ˈ", "pʰ", "i", ".", ...]}, ...]
     line = respell_ipa(pieces, "grc", "el", method="llm")
@@ -45,6 +47,47 @@ log = logging.getLogger("ancient_language_tts")
 
 Method = Literal["llm", "rules"]
 METHODS: tuple[str, ...] = ("llm", "rules")
+
+
+def normalize(
+    text: str,
+    source: str,
+    *,
+    tier: Tier = "high",
+    effort: Effort = "ultra",
+    **settings: Any,
+) -> str:
+    """Rewrite `text`, written in the ancient language `source`, into our spelling standard.
+
+    The passage may follow another edition's convention (no macrons, an
+    older handbook notation, a transliteration). The result is the same
+    words in the spelling and marks of our examples, ready for `to_ipa`.
+    LLM only: the models of `tier` work as `effort` says.
+    """
+    language = languages.ancient(source)
+    return llm_steps.normalize(text.strip(), language.code, tier=tier, effort=effort, **settings)
+
+
+def translate(
+    text: str,
+    target: str,
+    *,
+    source: str | None = None,
+    tier: Tier = "high",
+    effort: Effort = "ultra",
+    **settings: Any,
+) -> str:
+    """Transcreate `text`, written in a modern language, into the ancient language `target`.
+
+    `source` names the passage's language: a code such as "en" or any name
+    such as "German". Left out, the model identifies it. The result reads
+    as native text of that time, in our spelling standard, ready for
+    `to_ipa`. LLM only: the models of `tier` work as `effort` says.
+    """
+    language = languages.ancient(target)
+    return llm_steps.translate(
+        text.strip(), language.code, source=source, tier=tier, effort=effort, **settings
+    )
 
 
 def to_ipa(
