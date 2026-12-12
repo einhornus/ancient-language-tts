@@ -1,7 +1,8 @@
 """Draft voices/<ancient>.json: the lowest-mismatch voices of each ancient language.
 
-    python scripts/build_voice_lists.py            # every language with a test report
-    python scripts/build_voice_lists.py ang grc    # only these
+    python scripts/build_voice_lists.py                    # every language with a report and no list yet
+    python scripts/build_voice_lists.py ang grc            # only these
+    python scripts/build_voice_lists.py ang --overwrite    # redraft a list that exists
 
 For each ancient language, this reads the latest test report of its pair,
 out/tests/<ancient>.<modern>.json (written by tests/test_<ancient>.py),
@@ -26,7 +27,9 @@ Voices with a library popularity of 100 are left out: that marks a voice
 cloned in our own ElevenLabs account (e.g. "Sir Miller"), which other
 accounts cannot use. `--include-own` keeps them.
 
-Rerunning overwrites the hand-edited lists: name only the languages to redraft.
+A language that already has a list is skipped, so the hand-edited lists
+are never replaced by accident. `--overwrite` redrafts them; name the
+languages with it.
 """
 
 from __future__ import annotations
@@ -52,16 +55,21 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("languages", nargs="*", help="ancient language codes (default: all)")
     parser.add_argument("--include-own", action="store_true", help="keep voices cloned in our own account")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="replace lists that exist (they are curated by hand: name the languages)")
     args = parser.parse_args()
 
     codes = [languages.ancient(code).code for code in args.languages] or [item.code for item in languages.ANCIENT]
     for code in codes:
+        path = VOICES / f"{code}.json"
+        if path.exists() and not args.overwrite:
+            print(f"{code}: {path.relative_to(ROOT)} exists, skipped (--overwrite replaces it)")
+            continue
         report = _report(code)
         if report is None:
             print(f"{code}: no test report in {REPORTS.relative_to(ROOT)}, skipped")
             continue
         chosen = rank(report, include_own=args.include_own)
-        path = VOICES / f"{code}.json"
         path.write_text(json.dumps(chosen, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"{code}: {len(chosen)} voices ({report['settings']['target']}) -> {path.relative_to(ROOT)}")
         for voice in chosen:
