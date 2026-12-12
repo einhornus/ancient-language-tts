@@ -1,11 +1,13 @@
-"""The ElevenLabs voices that read each ancient language best.
+"""The ElevenLabs voices chosen for each ancient language.
 
-`voices/<language>.json` lists, for one ancient language, the 10 voices
-of its voice language's library list (`voices/<voice language>.json`)
-with the lowest mismatch in the language's test, best first
-(scripts/build_voice_lists.py writes them). The first voice of a list is
-the language's default voice for that voice language: `say` uses it when
-no `voice` is passed and no `voice` setting (`ELEVENLABS_VOICE_ID`) is set.
+`voices/<language>.json` lists, for one ancient language, voices of its
+voice language's library list (`voices/<voice language>.json`), in order
+of preference. scripts/build_voice_lists.py writes a first draft from the
+language's test (the lowest mismatch first); the lists are then filtered
+and reordered by ear. The order of the file is kept as it is: the first
+voice of a list is the language's default voice for that voice language,
+which `say` uses when no `voice` is passed and no `voice` setting
+(`ELEVENLABS_VOICE_ID`) is set.
 
 In a source checkout the lists are read from the repository's `voices/`;
 an installed package carries them as `ancient_language_tts/voices/`.
@@ -35,9 +37,9 @@ class Voice:
     gender: str | None
     # The modern language the voice reads that ancient language in.
     voice_language: str
-    # What the list is selected and ordered by: the voice's mean mismatch over
-    # the sentences of the language's test that every voice was heard on.
-    # 0 is perfect.
+    # The voice's mean mismatch over the sentences of the language's test that
+    # every voice was heard on. 0 is perfect. For information: the list's
+    # order is the file's, not this.
     mismatch: float
     # Other metrics, for information only.
     mismatch_pooled: float | None = None  # summed penalty / summed weight: long sentences weigh more
@@ -72,7 +74,7 @@ class Voice:
 
 
 def voices(language: str, voice_language: str | None = None) -> list[Voice]:
-    """The voices listed for the ancient `language`, best first.
+    """The voices listed for the ancient `language`, in the list's order (the default first).
 
     With `voice_language`, only the voices that read in it.
     """
@@ -96,9 +98,7 @@ def _load(code: str) -> tuple[Voice, ...]:
     if path is None:
         return ()
     raw = json.loads(path.read_text(encoding="utf-8"))
-    items = [_voice(entry, path) for entry in raw]
-    items.sort(key=lambda voice: voice.mismatch)  # stable: the file's order breaks ties
-    return tuple(items)
+    return tuple(_voice(entry, path) for entry in raw)  # the file's order: the first is the default
 
 
 def _voice(entry: dict[str, Any], path: Path) -> Voice:

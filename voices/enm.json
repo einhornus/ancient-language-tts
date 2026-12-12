@@ -22,6 +22,29 @@
       "narrative_story"
     ]
   },
+    {
+    "id": "s7Z6uboUuE4Nd8Q2nye6",
+    "name": "Hans Claesen - Professional Narrator",
+    "gender": "male",
+    "voice_language": "nl",
+    "mismatch": 0.2364,
+    "mismatch_pooled": 0.2457,
+    "mismatch_median": 0.2286,
+    "mismatch_stdev": 0.0585,
+    "popularity": 43.44,
+    "score": 91.16,
+    "aggregate": 67.3,
+    "description": "Male Flemish voice, calm and with a warm sound. Works well for Narrations.",
+    "locale": "nl-BE",
+    "age": "middle_aged",
+    "tags": [
+      "male",
+      "middle_aged",
+      "flemish",
+      "calm",
+      "narrative_story"
+    ]
+  },
   {
     "id": "dLPO5AsXc3FZDbTh1IKa",
     "name": "Ido - Informal, Friendly Narrator",
@@ -42,29 +65,6 @@
       "middle_aged",
       "standard",
       "neutral",
-      "narrative_story"
-    ]
-  },
-  {
-    "id": "s7Z6uboUuE4Nd8Q2nye6",
-    "name": "Hans Claesen - Professional Narrator",
-    "gender": "male",
-    "voice_language": "nl",
-    "mismatch": 0.2364,
-    "mismatch_pooled": 0.2457,
-    "mismatch_median": 0.2286,
-    "mismatch_stdev": 0.0585,
-    "popularity": 43.44,
-    "score": 91.16,
-    "aggregate": 67.3,
-    "description": "Male Flemish voice, calm and with a warm sound. Works well for Narrations.",
-    "locale": "nl-BE",
-    "age": "middle_aged",
-    "tags": [
-      "male",
-      "middle_aged",
-      "flemish",
-      "calm",
       "narrative_story"
     ]
   },
@@ -134,29 +134,6 @@
       "middle_aged",
       "standard",
       "calm",
-      "narrative_story"
-    ]
-  },
-  {
-    "id": "MEdY7ytKGFW1Hy0uQq2T",
-    "name": "Jaimie - Informal, Engaging Narrator",
-    "gender": "male",
-    "voice_language": "nl",
-    "mismatch": 0.2458,
-    "mismatch_pooled": 0.2582,
-    "mismatch_median": 0.2446,
-    "mismatch_stdev": 0.0685,
-    "popularity": 32.95,
-    "score": 87.67,
-    "aggregate": 60.31,
-    "description": "A natural Dutch male voice with a clear Amsterdam accent and warm tone. Balanced between professional clarity and casual friendliness, perfect for language lessons, storytelling, podcasts, and realistic conversational AI. Smooth pacing, expressive intonation, and a genuine, human touch that connects instantly with the listener.",
-    "locale": "nl-NL",
-    "age": "middle-aged",
-    "tags": [
-      "male",
-      "middle-aged",
-      "standard",
-      "casual",
       "narrative_story"
     ]
   },

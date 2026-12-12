@@ -19,7 +19,7 @@ Each step is also a function of its own:
     line = alt.respell_ipa(ipa, "lat-ecc", "it")               # or alt.respell(text, ...)
     audio = alt.speak(line, "it", output="out/lat-ecc.mp3")
     report = alt.check(ipa, audio)                             # PhoneticReport; needs [check]
-    alt.voices("lat-ecc")      # the voices that read it best; say() uses the first
+    alt.voices("lat-ecc")      # the voices chosen for it; say() uses the first
 
 `Pipeline` keeps a language, a voice language, and settings for repeated
 calls, and `configure` sets defaults for the whole process:

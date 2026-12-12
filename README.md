@@ -116,7 +116,7 @@ Each language reads in a default voice language: Ecclesiastical Latin in Italian
 
 `en`, `it`, `nl`, `is`, `el`, `lt`, and `uk` are the bundled voice languages (`alt.VOICE_LANGUAGES`, `alt.voice_language("Italian")`). English uses the premade voice George (`JBFqnCBsd6RMkjVDRZzb`). Italian uses Giovanni (`zcAOhNBS3c14rBihAFp1`). Dutch has no premade voice, so it uses George with `language_code` `nl`; pin a Dutch voice from the voice library for a native accent. Icelandic does the same with `language_code` `is`, Modern Greek with `el`, Lithuanian with `lt`, and Ukrainian with `uk`. ElevenLabs may route an id to a newer voice on their side. `ELEVENLABS_VOICE_ID`, or `voice=` on a call, pins another one. The joined respelling still has to fit one ElevenLabs request.
 
-Each ancient language also has its own voice list, `voices/<code>.json`, shipped with the package: the 10 voice-library voices with the lowest mismatch in its test (`tests/test_<code>.py`), whatever their gender, best first. The mismatch is a voice's mean over the sentences every voice was heard on, the measure the test's own voice ranking sorts by. Each entry also carries the other metrics (pooled and median mismatch, library popularity, ...) for information; they do not affect the selection or the order. `alt.voices("lat-ecc")` returns it, best first. `say` reads with the first listed voice of the voice language it uses, unless `voice=` or `ELEVENLABS_VOICE_ID` names another; a pair with no listed voice uses the bundled one above. `python scripts/build_voice_lists.py` rebuilds the lists from the latest test reports in `out/tests/`; voices cloned in our own account (library popularity 100) are left out, since other accounts cannot use them.
+Each ancient language also has its own voice list, `voices/<code>.json`, shipped with the package: voice-library voices chosen for it, in order of preference. `python scripts/build_voice_lists.py` drafts a list from the latest test report in `out/tests/` (`tests/test_<code>.py`): the 10 voices with the lowest mismatch, a voice's mean over the sentences every voice was heard on; voices cloned in our own account (library popularity 100) are left out, since other accounts cannot use them. The lists are then filtered and reordered by ear, so rerunning the script overwrites that curation. Each entry carries the test's metrics (mismatch, pooled and median mismatch, library popularity, ...) for information; they do not affect the order. `alt.voices("lat-ecc")` returns the list in the file's order. `say` reads with the first listed voice of the voice language it uses, unless `voice=` or `ELEVENLABS_VOICE_ID` names another; a pair with no listed voice uses the bundled one above.
 
 Bundled pair files: Ecclesiastical Latin (`lat-ecc`) ships with Italian. Koine Greek (`grc`) ships with Modern Greek. Early Modern English (`eme`) ships with English. Middle English (`enm`) ships with English and Dutch. Old English (`ang`) and Proto-Germanic (`gem-pro`) ship with Icelandic and Dutch. Proto-Indo-European (`ine-pro`) ships with Lithuanian, and with Ukrainian for the LLM pipeline only. Proto-Slavic (`sla-pro`) ships with Ukrainian. `ancient-language-tts languages` lists them. `respell(text, "lat-ecc", "en")` has no pair file yet, and raises `UnsupportedPairError`.
 
@@ -240,7 +240,7 @@ alt.voices(language, voice_language=None) -> list[Voice]
 - `speak` sends modern spelling to ElevenLabs and returns [`Audio`](#results), written to `output` when set. `voice` is an ElevenLabs voice id; it defaults to the `voice` setting (`ELEVENLABS_VOICE_ID`), then the voice language's bundled voice. `speak` does not know the ancient language, so it never picks one of its listed voices; `say` and `Pipeline.speak` do. `seed` (0 to 4294967295) asks for a repeatable take; ElevenLabs gives it on a best-effort basis.
 - `check` hears `audio` with a local phoneme recognizer (ZIPA) and compares it with `ipa`, what the audio should say, and returns a [`PhoneticReport`](#results). `ipa` is a `Transcription` (which knows its language), a list of chunks, a token list, or a written IPA line; `language` is needed for all but a `Transcription`. `audio` is a file path, encoded bytes (an `Audio` works), or a 16 kHz numpy waveform. A silence of `pause_ms` (default 300) or longer is a space in the heard line. The recognizer weights (~1.2 GB, or `ZIPA_MODEL_FILE=model.int8.onnx` for ~300 MB) download from the Hugging Face Hub on first use. It is the same measure `tests/harness.py` reports.
 - `prompt` returns the system prompt one LLM step sends, as the model receives it. `step` is `"ipa"`, `"respell"` (needs a voice language; the default one when left out) or `"normalize"` (`alt.PROMPT_STEPS`).
-- `voices` returns the voices listed for `language` (see [Languages](#languages)), best first, as `Voice`s; with `voice_language`, only those that read in it. With no `voice` and no `voice` setting, `say` uses the first of `voices(language, voice_language)`, and the bundled voice when that is empty.
+- `voices` returns the voices listed for `language` (see [Languages](#languages)), in the list's order, as `Voice`s; with `voice_language`, only those that read in it. With no `voice` and no `voice` setting, `say` uses the first of `voices(language, voice_language)`, and the bundled voice when that is empty.
 - An LLM or ElevenLabs failure, or a missing key, raises `TTSError`.
 
 ### `Pipeline`
@@ -367,7 +367,7 @@ alt.VOICE_LANGUAGES              # tuple of every ModernLanguage
 | `.as_dict()` | `{"code", "name", "voice_id", "voice_name"}` |
 
 ```python
-alt.voices("Old English")        # -> list[Voice], best first
+alt.voices("Old English")        # -> list[Voice], the default first
 alt.voices("enm")[0].id          # the voice say("...", "enm") reads with
 ```
 
@@ -376,7 +376,7 @@ alt.voices("enm")[0].id          # the voice say("...", "enm") reads with
 | `.id`, `.name` | the ElevenLabs voice id (pass it as `voice=`) and its library name |
 | `.gender`, `.age`, `.locale`, `.description`, `.tags` | from the voice library |
 | `.voice_language` | the voice language it reads the language in |
-| `.mismatch` | what the list is selected and ordered by: its mean mismatch in the language's test, over the sentences every voice was heard on (0 is perfect) |
+| `.mismatch` | its mean mismatch in the language's test, over the sentences every voice was heard on (0 is perfect); for information, not the list's order |
 | `.mismatch_pooled`, `.mismatch_median`, `.mismatch_stdev` | the test's other measures of the voice |
 | `.popularity` | its popularity in the voice library |
 | `.score`, `.aggregate` | 100 × the best voice's mismatch / its own, and the mean of `.popularity` and `.score` |

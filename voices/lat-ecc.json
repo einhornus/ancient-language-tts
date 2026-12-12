@@ -1,5 +1,27 @@
 [
   {
+    "id": "ByVILX2H5wPAwDiNVKAR",
+    "name": "Jimmy - Plummy, Theatrical and Lively",
+    "gender": "male",
+    "voice_language": "it",
+    "mismatch": 0.0745,
+    "mismatch_pooled": 0.0808,
+    "mismatch_median": 0.0553,
+    "mismatch_stdev": 0.0595,
+    "popularity": 42.45,
+    "score": 54.09,
+    "aggregate": 48.27,
+    "description": "A middle aged Italian male deep voice. Works well for Narrations.",
+    "locale": "it-IT",
+    "age": "middle_aged",
+    "tags": [
+      "male",
+      "middle_aged",
+      "deep",
+      "narrative_story"
+    ]
+  },
+  {
     "id": "fzDFBB4mgvMlL36gPXcz",
     "name": "Giovanni Rossi - Deep and Sympathetic",
     "gender": "male",
@@ -156,51 +178,6 @@
       "female",
       "old",
       "standard",
-      "deep",
-      "narrative_story"
-    ]
-  },
-  {
-    "id": "3DPhHWXDY263XJ1d2EPN",
-    "name": "Linda Fiore - Prickly, Cheerful and Full",
-    "gender": "female",
-    "voice_language": "it",
-    "mismatch": 0.0739,
-    "mismatch_pooled": 0.0855,
-    "mismatch_median": 0.0498,
-    "mismatch_stdev": 0.0583,
-    "popularity": 44.56,
-    "score": 54.53,
-    "aggregate": 49.55,
-    "description": "A young, dynamic and cheerful woman's voice. Perfect for audiobooks, advertising, podcasts.",
-    "locale": "it-IT",
-    "age": "young",
-    "tags": [
-      "female",
-      "young",
-      "standard",
-      "gentle",
-      "narrative_story"
-    ]
-  },
-  {
-    "id": "ByVILX2H5wPAwDiNVKAR",
-    "name": "Jimmy - Plummy, Theatrical and Lively",
-    "gender": "male",
-    "voice_language": "it",
-    "mismatch": 0.0745,
-    "mismatch_pooled": 0.0808,
-    "mismatch_median": 0.0553,
-    "mismatch_stdev": 0.0595,
-    "popularity": 42.45,
-    "score": 54.09,
-    "aggregate": 48.27,
-    "description": "A middle aged Italian male deep voice. Works well for Narrations.",
-    "locale": "it-IT",
-    "age": "middle_aged",
-    "tags": [
-      "male",
-      "middle_aged",
       "deep",
       "narrative_story"
     ]

@@ -1,28 +1,5 @@
 [
   {
-    "id": "GVRiwBELe0czFUAJj0nX",
-    "name": "Anton - Friendly and Warm Storyteller",
-    "gender": "male",
-    "voice_language": "uk",
-    "mismatch": 0.2204,
-    "mismatch_pooled": 0.2138,
-    "mismatch_median": 0.2185,
-    "mismatch_stdev": 0.0567,
-    "popularity": 43.86,
-    "score": 100.0,
-    "aggregate": 71.93,
-    "description": "A middle-aged Ukrainian man has a medium pitch and emotional tone to his voice. He speaks Ukrainian at a moderate pace, using moderate pauses between words, which helps to convey his thoughts clearly. He is well-suited for delivering news.",
-    "locale": "uk-UA",
-    "age": "middle_aged",
-    "tags": [
-      "male",
-      "middle_aged",
-      "standard",
-      "casual",
-      "narrative_story"
-    ]
-  },
-  {
     "id": "4m9JlYe3SXVOj4qPhtRN",
     "name": "Veselyna - Bold, Strong & Confident",
     "gender": "female",
@@ -92,29 +69,6 @@
     ]
   },
   {
-    "id": "2HWb7sZSrZqPB8HOI0KI",
-    "name": "Kira - Smooth, Pleasant and Expressive",
-    "gender": "female",
-    "voice_language": "uk",
-    "mismatch": 0.2322,
-    "mismatch_pooled": 0.2493,
-    "mismatch_median": 0.2022,
-    "mismatch_stdev": 0.086,
-    "popularity": 37.93,
-    "score": 94.92,
-    "aggregate": 66.42,
-    "description": "Middle aged Ukrainian female with a strong, engaging, and reassuring female voice, perfect for delivering clear instructions, compelling presentations, and captivating narratives that keep your audience hooked.",
-    "locale": "uk-UA",
-    "age": "middle_aged",
-    "tags": [
-      "female",
-      "middle_aged",
-      "standard",
-      "casual",
-      "narrative_story"
-    ]
-  },
-  {
     "id": "lkMXdLVaZ3W8mreYvUGj",
     "name": "Olga",
     "gender": "female",
@@ -161,29 +115,6 @@
     ]
   },
   {
-    "id": "V6PW5xGyI4Q6XPxkt8G9",
-    "name": "Yevhen - Velvet baritone, brand voice",
-    "gender": "male",
-    "voice_language": "uk",
-    "mismatch": 0.2387,
-    "mismatch_pooled": 0.2478,
-    "mismatch_median": 0.2255,
-    "mismatch_stdev": 0.0835,
-    "popularity": 38.23,
-    "score": 92.33,
-    "aggregate": 65.28,
-    "description": "Ukrainian male voice with a smooth, velvet baritone. Natural, clear, and engaging delivery. Suitable for Social Media, news, storytelling, courses, and brand voice projects.",
-    "locale": "uk-UA",
-    "age": "middle_aged",
-    "tags": [
-      "male",
-      "middle_aged",
-      "standard",
-      "confident",
-      "narrative_story"
-    ]
-  },
-  {
     "id": "0p9W8EFOJbkw3zD1oNop",
     "name": "Alex - Warm Storyteller",
     "gender": "male",
@@ -203,29 +134,6 @@
       "middle_aged",
       "standard",
       "calm",
-      "narrative_story"
-    ]
-  },
-  {
-    "id": "2OXYbN1uGomXXJtv9Dq6",
-    "name": "Mariya Maro - Educational and Harmonious",
-    "gender": "female",
-    "voice_language": "uk",
-    "mismatch": 0.257,
-    "mismatch_pooled": 0.2479,
-    "mismatch_median": 0.2438,
-    "mismatch_stdev": 0.05,
-    "popularity": 41.88,
-    "score": 85.76,
-    "aggregate": 63.82,
-    "description": "A unique Ukrainian female voice: warm, rich, and versatile, perfect for audiobooks, ads, and documentaries. Blending emotional depth with clarity, it adapts seamlessly to various projects—from engaging advertisements and immersive audiobooks to compelling documentaries and educational content.",
-    "locale": "uk-UA",
-    "age": "middle_aged",
-    "tags": [
-      "female",
-      "middle_aged",
-      "standard",
-      "professional",
       "narrative_story"
     ]
   }

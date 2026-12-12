@@ -1,4 +1,4 @@
-"""Write voices/<ancient>.json: the best voices for each ancient language.
+"""Draft voices/<ancient>.json: the lowest-mismatch voices of each ancient language.
 
     python scripts/build_voice_lists.py            # every language with a test report
     python scripts/build_voice_lists.py ang grc    # only these
@@ -10,8 +10,11 @@ and the voice library list it tested, voices/<modern>.json.
 A voice's mismatch is its mean mismatch over the sentences every voice was
 heard on (the report's `by_voice_shared`), the measure the test's own
 voice ranking (index.html) sorts by. The `TOP` voices with the lowest
-mismatch are kept, whatever their gender, and listed best first; the
-first is the language's default voice (`alt.voices`).
+mismatch are kept, whatever their gender, and listed best first.
+
+This is a draft: the lists are then filtered and reordered by ear, and
+`alt.voices` keeps the file's order, so the first voice of the edited
+file is the language's default voice.
 
 Each entry also carries the other metrics, which play no part in the
 selection or the order: the pooled and median mismatch (from `by_voice`),
@@ -23,7 +26,7 @@ Voices with a library popularity of 100 are left out: that marks a voice
 cloned in our own ElevenLabs account (e.g. "Sir Miller"), which other
 accounts cannot use. `--include-own` keeps them.
 
-Rerun after rerunning a language's test.
+Rerunning overwrites the hand-edited lists: name only the languages to redraft.
 """
 
 from __future__ import annotations

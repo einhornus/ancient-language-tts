@@ -10,7 +10,7 @@
     line = respell(text, "grc", "el", method="rules")  # or from the spelling in one go
     audio = speak(line, "el", output="out/grc.mp3")
     report = check(ipa, audio)                   # what the recognizer hears; needs [check]
-    voices("grc")                                # the voices that read Koine best, best first
+    voices("grc")                                # the voices chosen for Koine, the default first
 
 `say(..., attempts_count=3)` speaks three takes, checks each, and keeps
 the one closest to the IPA.
@@ -300,12 +300,12 @@ def say(
 
 
 def voices(language: str, voice_language: str | None = None) -> list[Voice]:
-    """The ElevenLabs voices that read the ancient `language`, best first.
+    """The ElevenLabs voices chosen for the ancient `language`, in the list's order.
 
     Each `Voice` has its `id` (pass it as `voice=`), `name`, `gender`, the
-    `voice_language` it reads in, and the `mismatch` it is ranked by: its
-    mean mismatch in the language's test (0 is perfect), with the other
-    metrics beside it. With `voice_language`, only the voices
+    `voice_language` it reads in, and its `mismatch`: its mean mismatch in
+    the language's test (0 is perfect), with the other metrics beside it.
+    The order is the list's own, chosen by ear, not the mismatch. With `voice_language`, only the voices
     that read in it. The first voice for a voice language is the one `say`
     uses when no voice is given. An empty list means the voice language's
     bundled voice reads it.

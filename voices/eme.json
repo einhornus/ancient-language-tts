@@ -23,52 +23,6 @@
     ]
   },
   {
-    "id": "5OgOMFAcpSKqVQHHQHrU",
-    "name": "Thomas - Irish Narration Voice",
-    "gender": "male",
-    "voice_language": "en",
-    "mismatch": 0.1285,
-    "mismatch_pooled": 0.1385,
-    "mismatch_median": 0.1321,
-    "mismatch_stdev": 0.0367,
-    "popularity": 35.86,
-    "score": 99.14,
-    "aggregate": 67.5,
-    "description": "Audiobook style narration in a calm but enthusiastic west of Ireland accent.",
-    "locale": "en-IE",
-    "age": "middle_aged",
-    "tags": [
-      "male",
-      "middle_aged",
-      "irish",
-      "confident",
-      "narrative_story"
-    ]
-  },
-  {
-    "id": "1OYA2kgM85gF2eGN8HEp",
-    "name": "Colleen - Warm Southern Irish Woman",
-    "gender": "female",
-    "voice_language": "en",
-    "mismatch": 0.1329,
-    "mismatch_pooled": 0.1451,
-    "mismatch_median": 0.1433,
-    "mismatch_stdev": 0.0418,
-    "popularity": 36.96,
-    "score": 95.86,
-    "aggregate": 66.41,
-    "description": "Soft and warm southern Irish middle-aged female.",
-    "locale": "en-IE",
-    "age": "middle_aged",
-    "tags": [
-      "female",
-      "middle_aged",
-      "irish",
-      "soft",
-      "narrative_story"
-    ]
-  },
-  {
     "id": "B5jEZPqk2OJ2vkPw3wBM",
     "name": "Cillian - Low, Calm and Authentic",
     "gender": "male",
