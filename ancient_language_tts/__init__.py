@@ -19,6 +19,7 @@ Each step is also a function of its own:
     line = alt.respell_ipa(ipa, "lat-ecc", "it")               # or alt.respell(text, ...)
     audio = alt.speak(line, "it", output="out/lat-ecc.mp3")
     report = alt.check(ipa, audio)                             # PhoneticReport; needs [check]
+    alt.voices("lat-ecc")      # the voices that read it best; say() uses the first
 
 `Pipeline` keeps a language, a voice language, and settings for repeated
 calls, and `configure` sets defaults for the whole process:
@@ -49,6 +50,7 @@ from .api import (
     speak,
     to_ipa,
     translate,
+    voices,
 )
 from .chunks import Chunk
 from .config import EFFORTS, TIER_MODELS, TIERS, Effort, Settings, Tier, configure, using
@@ -62,6 +64,7 @@ from .languages import ancient as language
 from .languages import modern as voice_language
 from .pipeline import Pipeline
 from .results import Audio, PhoneticReport, Reading, Take, Transcription
+from .voice_lists import Voice
 
 __version__ = "0.3.0"
 
@@ -91,6 +94,7 @@ __all__ = [
     "UnknownLanguageError",
     "UnsupportedPairError",
     "VOICE_LANGUAGES",
+    "Voice",
     "check",
     "chunks",
     "configure",
@@ -109,4 +113,5 @@ __all__ = [
     "translate",
     "using",
     "voice_language",
+    "voices",
 ]

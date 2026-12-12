@@ -1,1 +1,2 @@
 recursive-include ancient_language_tts/data *.txt *.json
+include voices/???.json voices/*-*.json

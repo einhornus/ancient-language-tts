@@ -23,6 +23,7 @@ from typing import Any
 from . import api, chunks, config, languages
 from .config import Effort, Tier
 from .results import Audio, PhoneticReport, Reading, Transcription
+from .voice_lists import Voice
 
 _FIELDS = ("language", "voice_language", "method", "tier", "effort", "voice", "attempts_count")
 
@@ -117,8 +118,16 @@ class Pipeline:
     def speak(
         self, text: str, *, seed: int | None = None, output: str | Path | None = None, **overrides: Any
     ) -> Audio:
-        """`api.speak` with this pipeline's voice language and voice."""
-        return api.speak(text, self.voice_language, seed=seed, output=output, **self._options(overrides, "voice"))
+        """`api.speak` with this pipeline's voice language and voice.
+
+        With no voice given, the voice `say` would pick: the first of
+        `api.voices` for this language and voice language.
+        """
+        options = self._options(overrides, "voice")
+        voice = options.pop("voice", None)
+        with config.scope(**options):
+            voice = api._voice(languages.ancient(self.language), languages.modern(self.voice_language), voice)
+        return api.speak(text, self.voice_language, voice=voice, seed=seed, output=output, **options)
 
     def say(
         self, text: str, *, seed: int | None = None, output: str | Path | None = None, **overrides: Any
@@ -138,6 +147,10 @@ class Pipeline:
     ) -> PhoneticReport:
         """`api.check` of `audio` against `ipa`, in this pipeline's language."""
         return api.check(ipa, audio, self.language, pause_ms=pause_ms)
+
+    def voices(self) -> list[Voice]:
+        """`api.voices` of this pipeline's language in its voice language."""
+        return api.voices(self.language, self.voice_language)
 
     def prompt(self, step: api.PromptStep = "ipa") -> str:
         """`api.prompt` for this pipeline's language and voice language."""

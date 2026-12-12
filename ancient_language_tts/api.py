@@ -10,6 +10,7 @@
     line = respell(text, "grc", "el", method="rules")  # or from the spelling in one go
     audio = speak(line, "el", output="out/grc.mp3")
     report = check(ipa, audio)                   # what the recognizer hears; needs [check]
+    voices("grc")                                # the voices that read Koine best, best first
 
 `say(..., attempts_count=3)` speaks three takes, checks each, and keeps
 the one closest to the IPA.
@@ -17,7 +18,9 @@ the one closest to the IPA.
 The *language* is the ancient language of the passage (a code such as
 "grc" or a name such as "Koine Greek"). The *voice language* is the
 modern language the voice reads the respelling in; left out, it is the
-language's `default_voice_language`. The *voice* is an ElevenLabs voice id.
+language's `default_voice_language`. The *voice* is an ElevenLabs voice id;
+left out, `say` uses the first of the language's `voices` in that voice
+language (after the `voice` setting, `ELEVENLABS_VOICE_ID`).
 
 `method` is `"llm"` or `"rules"`.
 
@@ -47,7 +50,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from . import chunks, config, ipa_tokens, languages, rule_based, rules, tts
+from . import chunks, config, ipa_tokens, languages, rule_based, rules, tts, voice_lists
 from . import llm as llm_steps
 from .config import Effort, Tier
 from .languages import AncientLanguage, ModernLanguage
@@ -55,6 +58,7 @@ from .llm import ipa as llm_ipa
 from .llm import normalization as llm_normalization
 from .llm import respelling as llm_respelling
 from .results import Audio, PhoneticReport, Reading, Take, Transcription
+from .voice_lists import Voice
 
 log = logging.getLogger("ancient_language_tts")
 
@@ -215,6 +219,8 @@ def speak(
     `voice` is an ElevenLabs voice id; it defaults to the `voice` setting
     (`ELEVENLABS_VOICE_ID`), then the language's bundled voice. Returns the
     `Audio` and writes it to `output` when set. `seed` asks for a repeatable take.
+    `speak` does not know the ancient language, so it never picks one of
+    its `voices`; `say` and `Pipeline.speak` do.
     """
     modern = languages.modern(voice_language)
     with config.scope(**settings) as resolved:
@@ -251,6 +257,10 @@ def say(
     `Reading` then also has that take's `report` and every take in
     `takes`. Left as None, nothing is checked and the phoneme recognizer
     is never loaded.
+
+    `voice` left out, the `voice` setting (`ELEVENLABS_VOICE_ID`) reads it,
+    then the first of `voices(language, voice_language)`, then the voice
+    language's bundled voice.
     """
     ancient = languages.ancient(language)
     modern = _voice_language(ancient, voice_language)
@@ -261,6 +271,7 @@ def say(
     if llm:
         rules.pair(ancient.code, modern.code)  # fail before paying for the IPA
     with config.scope(**settings):
+        voice = _voice(ancient, modern, voice)
         ipa = to_ipa(text, ancient.code, method=method, tier=tier, effort=effort)
         if llm:
             line = respell_ipa(ipa, ancient.code, modern.code, method=method, tier=tier, effort=effort)
@@ -286,6 +297,20 @@ def say(
         report=report,
         takes=tuple(takes),
     )
+
+
+def voices(language: str, voice_language: str | None = None) -> list[Voice]:
+    """The ElevenLabs voices that read the ancient `language`, best first.
+
+    Each `Voice` has its `id` (pass it as `voice=`), `name`, `gender`, the
+    `voice_language` it reads in, and the `mismatch` it is ranked by: its
+    mean mismatch in the language's test (0 is perfect), with the other
+    metrics beside it. With `voice_language`, only the voices
+    that read in it. The first voice for a voice language is the one `say`
+    uses when no voice is given. An empty list means the voice language's
+    bundled voice reads it.
+    """
+    return voice_lists.voices(language, voice_language)
 
 
 def check(
@@ -408,6 +433,17 @@ def prompt(step: PromptStep, language: str, voice_language: str | None = None) -
 
 def _voice_language(ancient: AncientLanguage, voice_language: str | None) -> ModernLanguage:
     return languages.modern(voice_language or ancient.default_voice_language)
+
+
+def _voice(ancient: AncientLanguage, modern: ModernLanguage, voice: str | None) -> str | None:
+    """The voice to read `ancient` in `modern`: `voice`, else None when the `voice` setting is set
+    (`tts` reads it), else the first listed voice of the pair, else None (the bundled voice).
+
+    Call inside `config.scope`, so the `voice` setting is the call's.
+    """
+    if voice or config.current().voice:
+        return voice
+    return voice_lists.default_voice(ancient.code, modern.code)
 
 
 def _method(method: str) -> str:

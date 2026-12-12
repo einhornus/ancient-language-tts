@@ -54,8 +54,11 @@ include-package-data = true
 [tool.setuptools.dynamic]
 version = { attr = "ancient_language_tts.__version__" }
 
-[tool.setuptools.packages.find]
-include = ["ancient_language_tts*"]
+# Packages: setup.py (it also maps voices/ into the package).
 
 [tool.setuptools.package-data]
+# The ancient languages' voice lists (voices/lat-ecc.json, voices/grc.json, ...).
+# Ancient codes have three letters or a hyphen; the two-letter files are the
+# voice-library lists the tests read, and are not shipped.
+"ancient_language_tts.voices" = ["???.json", "*-*.json"]
 ancient_language_tts = ["data/*.json", "data/*/*.txt", "data/*/*.json", "data/*/respelling/*.txt"]

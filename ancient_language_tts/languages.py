@@ -78,7 +78,7 @@ ANCIENT: tuple[AncientLanguage, ...] = (
     ),
     AncientLanguage("grc", "Koine Greek", "Roman-era Koine, 1st century AD", "el"),
     AncientLanguage("eme", "Early Modern English", "c. 1600 AD", "en"),
-    AncientLanguage("enm", "Middle English", "London, c. 1400 AD", "en"),
+    AncientLanguage("enm", "Middle English", "London, c. 1400 AD", "nl"),
     AncientLanguage("ang", "Old English", "Late West Saxon, c. 900 AD", "nl"),
     AncientLanguage("gem-pro", "Proto-Germanic", "c. 200 AD", "nl"),
     AncientLanguage("ine-pro", "Proto-Indo-European", "c. 3000 BC", "uk"),

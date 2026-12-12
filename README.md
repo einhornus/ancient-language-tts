@@ -112,9 +112,11 @@ The respelling call reasons in this order, then writes the spelling:
 
 The English name works too: `"Ecclesiastical Latin"` and `"Church Latin"` are `lat-ecc`. `"Old English"` and `"Proto-Indo-European"` work the same way. `alt.language("Church Latin")` returns the language's details (`code`, `name`, `era`, `default_voice_language`, `voice_languages`, `rule_voice_languages`); `alt.LANGUAGES` lists them all.
 
-Each language reads in a default voice language: Ecclesiastical Latin in Italian (`it`), Koine Greek in Modern Greek (`el`), Early Modern and Middle English in English (`en`), Old English and Proto-Germanic in Dutch (`nl`), Proto-Indo-European and Proto-Slavic in Ukrainian (`uk`).
+Each language reads in a default voice language: Ecclesiastical Latin in Italian (`it`), Koine Greek in Modern Greek (`el`), Early Modern English in English (`en`), Middle English, Old English and Proto-Germanic in Dutch (`nl`), Proto-Indo-European and Proto-Slavic in Ukrainian (`uk`).
 
 `en`, `it`, `nl`, `is`, `el`, `lt`, and `uk` are the bundled voice languages (`alt.VOICE_LANGUAGES`, `alt.voice_language("Italian")`). English uses the premade voice George (`JBFqnCBsd6RMkjVDRZzb`). Italian uses Giovanni (`zcAOhNBS3c14rBihAFp1`). Dutch has no premade voice, so it uses George with `language_code` `nl`; pin a Dutch voice from the voice library for a native accent. Icelandic does the same with `language_code` `is`, Modern Greek with `el`, Lithuanian with `lt`, and Ukrainian with `uk`. ElevenLabs may route an id to a newer voice on their side. `ELEVENLABS_VOICE_ID`, or `voice=` on a call, pins another one. The joined respelling still has to fit one ElevenLabs request.
+
+Each ancient language also has its own voice list, `voices/<code>.json`, shipped with the package: the 10 voice-library voices with the lowest mismatch in its test (`tests/test_<code>.py`), whatever their gender, best first. The mismatch is a voice's mean over the sentences every voice was heard on, the measure the test's own voice ranking sorts by. Each entry also carries the other metrics (pooled and median mismatch, library popularity, ...) for information; they do not affect the selection or the order. `alt.voices("lat-ecc")` returns it, best first. `say` reads with the first listed voice of the voice language it uses, unless `voice=` or `ELEVENLABS_VOICE_ID` names another; a pair with no listed voice uses the bundled one above. `python scripts/build_voice_lists.py` rebuilds the lists from the latest test reports in `out/tests/`; voices cloned in our own account (library popularity 100) are left out, since other accounts cannot use them.
 
 Bundled pair files: Ecclesiastical Latin (`lat-ecc`) ships with Italian. Koine Greek (`grc`) ships with Modern Greek. Early Modern English (`eme`) ships with English. Middle English (`enm`) ships with English and Dutch. Old English (`ang`) and Proto-Germanic (`gem-pro`) ship with Icelandic and Dutch. Proto-Indo-European (`ine-pro`) ships with Lithuanian, and with Ukrainian for the LLM pipeline only. Proto-Slavic (`sla-pro`) ships with Ukrainian. `ancient-language-tts languages` lists them. `respell(text, "lat-ecc", "en")` has no pair file yet, and raises `UnsupportedPairError`.
 
@@ -221,6 +223,7 @@ alt.respell_ipa(ipa, language, voice_language=None, *, method="llm", tier=None, 
 alt.speak(text, voice_language, *, voice=None, seed=None, output=None, **settings) -> Audio
 alt.check(ipa, audio, language=None, *, pause_ms=None) -> PhoneticReport
 alt.prompt(step, language, voice_language=None) -> str
+alt.voices(language, voice_language=None) -> list[Voice]
 ```
 
 - `language` is an ancient-language code or name: `lat-ecc`, `grc`, `eme`, `enm`, `ang`, `gem-pro`, `ine-pro`, `sla-pro`. An unknown one raises `UnknownLanguageError`.
@@ -234,9 +237,10 @@ alt.prompt(step, language, voice_language=None) -> str
 - `to_ipa` returns a [`Transcription`](#results), one chunk per piece the passage was cut into (see `max_chars`).
 - `respell` turns ancient text into modern spelling: with `"llm"`, `to_ipa` then `respell_ipa` piece by piece; with `"rules"`, the engine's direct spelling rules.
 - `respell_ipa` takes a `Transcription` (or any list of `{"text", "ipa"}` chunks) as it is, so each piece of IPA is respelled with the text it came from; the LLM uses the text for word boundaries only. It also takes a bare token list, or a written IPA line (read with `ipa_tokens.parse`, which may raise `IpaParseError`). Either is cut on sentence boundaries and respelled without text. `alt.chunks.from_ipa(tokens, text)` pairs a token list with its text where the sentences line up.
-- `speak` sends modern spelling to ElevenLabs and returns [`Audio`](#results), written to `output` when set. `voice` is an ElevenLabs voice id; it defaults to the `voice` setting (`ELEVENLABS_VOICE_ID`), then the voice language's bundled voice. `seed` (0 to 4294967295) asks for a repeatable take; ElevenLabs gives it on a best-effort basis.
+- `speak` sends modern spelling to ElevenLabs and returns [`Audio`](#results), written to `output` when set. `voice` is an ElevenLabs voice id; it defaults to the `voice` setting (`ELEVENLABS_VOICE_ID`), then the voice language's bundled voice. `speak` does not know the ancient language, so it never picks one of its listed voices; `say` and `Pipeline.speak` do. `seed` (0 to 4294967295) asks for a repeatable take; ElevenLabs gives it on a best-effort basis.
 - `check` hears `audio` with a local phoneme recognizer (ZIPA) and compares it with `ipa`, what the audio should say, and returns a [`PhoneticReport`](#results). `ipa` is a `Transcription` (which knows its language), a list of chunks, a token list, or a written IPA line; `language` is needed for all but a `Transcription`. `audio` is a file path, encoded bytes (an `Audio` works), or a 16 kHz numpy waveform. A silence of `pause_ms` (default 300) or longer is a space in the heard line. The recognizer weights (~1.2 GB, or `ZIPA_MODEL_FILE=model.int8.onnx` for ~300 MB) download from the Hugging Face Hub on first use. It is the same measure `tests/harness.py` reports.
 - `prompt` returns the system prompt one LLM step sends, as the model receives it. `step` is `"ipa"`, `"respell"` (needs a voice language; the default one when left out) or `"normalize"` (`alt.PROMPT_STEPS`).
+- `voices` returns the voices listed for `language` (see [Languages](#languages)), best first, as `Voice`s; with `voice_language`, only those that read in it. With no `voice` and no `voice` setting, `say` uses the first of `voices(language, voice_language)`, and the bundled voice when that is empty.
 - An LLM or ElevenLabs failure, or a missing key, raises `TTSError`.
 
 ### `Pipeline`
@@ -259,7 +263,8 @@ A frozen object that holds a language, a voice language (resolved to codes; left
 | `.to_ipa(text, **overrides) -> Transcription` | `alt.to_ipa` |
 | `.respell(text, **overrides) -> str` | `alt.respell` into the voice language |
 | `.respell_ipa(ipa, **overrides) -> str` | `alt.respell_ipa` into the voice language |
-| `.speak(text, *, seed=None, output=None, **overrides) -> Audio` | `alt.speak` with the voice language and voice |
+| `.speak(text, *, seed=None, output=None, **overrides) -> Audio` | `alt.speak` with the voice language and voice; no voice given, the first of `.voices()` |
+| `.voices() -> list[Voice]` | `alt.voices` of the language in the voice language |
 | `.check(ipa, audio, *, pause_ms=None) -> PhoneticReport` | `alt.check` in the language |
 | `.prompt(step="ipa") -> str` | `alt.prompt` for the pair |
 | `.replace(**changes) -> Pipeline` | a copy with some fields or settings changed; settings are merged. Changing `language` without `voice_language` moves to the new language's default voice language. |
@@ -361,6 +366,22 @@ alt.VOICE_LANGUAGES              # tuple of every ModernLanguage
 | `.voice_id`, `.voice_name` | the bundled ElevenLabs voice |
 | `.as_dict()` | `{"code", "name", "voice_id", "voice_name"}` |
 
+```python
+alt.voices("Old English")        # -> list[Voice], best first
+alt.voices("enm")[0].id          # the voice say("...", "enm") reads with
+```
+
+| `Voice` (frozen dataclass) | |
+|---|---|
+| `.id`, `.name` | the ElevenLabs voice id (pass it as `voice=`) and its library name |
+| `.gender`, `.age`, `.locale`, `.description`, `.tags` | from the voice library |
+| `.voice_language` | the voice language it reads the language in |
+| `.mismatch` | what the list is selected and ordered by: its mean mismatch in the language's test, over the sentences every voice was heard on (0 is perfect) |
+| `.mismatch_pooled`, `.mismatch_median`, `.mismatch_stdev` | the test's other measures of the voice |
+| `.popularity` | its popularity in the voice library |
+| `.score`, `.aggregate` | 100 × the best voice's mismatch / its own, and the mean of `.popularity` and `.score` |
+| `.as_dict()` | every field above |
+
 ### Settings
 
 ```python
@@ -381,7 +402,7 @@ A setting resolves in this order: the call's argument, then the innermost `using
 | `elevenlabs_api_key` | None | `ELEVENLABS_API_KEY` |
 | `models` | `()`: use the tier lists | `ANCIENT_TTS_LLM_MODELS` |
 | `tier_models` (argument) / `tiers` (field) | `alt.TIER_MODELS` | `ANCIENT_TTS_MODELS_HIGH`, `_MEDIUM`, `_LOW` |
-| `voice` | None: the voice language's voice | `ELEVENLABS_VOICE_ID` |
+| `voice` | None: the language's first listed voice (`say`), else the voice language's voice | `ELEVENLABS_VOICE_ID` |
 | `elevenlabs_model` | `"eleven_v4"` | `ANCIENT_TTS_ELEVENLABS_MODEL` |
 | `output_format` | `"mp3_44100_128"` | `ANCIENT_TTS_OUTPUT_FORMAT` |
 | `stability` | 1.0 | `ANCIENT_TTS_STABILITY` |
