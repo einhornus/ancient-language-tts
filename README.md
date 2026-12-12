@@ -11,6 +11,9 @@ reading = alt.say("Arma virumque cano, Troiae qui primus ab oris.", "lat-ecc", t
 print(reading.ipa)              # ˈar.ma viˈrum.kʷɛ ˈka.nɔ, ...
 print(reading.respelling)       # Àrma virùmque càno, ...
 reading.save("out/arma.mp3")    # an Italian voice reads it; in a notebook, `reading` plays
+
+best = alt.say("Arma virumque cano", "lat-ecc", attempts_count=3)   # three takes, the closest one kept
+print(best.report.mismatch)     # how far the voice is from the IPA, as a phoneme recognizer hears it; 0 is perfect
 ```
 
 Keys come from `OPENROUTER_API_KEY` and `ELEVENLABS_API_KEY` (environment or `.env`), or pass `openrouter_api_key=` / `elevenlabs_api_key=` to any call, or set them once with `alt.configure(...)`.
@@ -38,7 +41,7 @@ pip install -e '.[check]'
 pytest tests/test_lat_ecc.py      # one language end to end (paid: OpenRouter + ElevenLabs)
 ```
 
-There is one test per ancient language, `tests/test_<code>.py`, on the shared backbone `tests/harness.py`. Each transcribes and respells the first `SENTENCES` lines of `data/<code>/texts.json` with the LLM, speaks each respelling with the first `VOICES_PER_GENDER` male and female voices of `voices/<target>.json`, hears every take back with the local phoneme recognizer, and reports the mismatch (the recognizer's frames aligned to the expected phonemes, penalty per unit of expected weight; see `check/mismatch.py`) overall, by voice, by sentence, and by mistake. The constants sit at the top of each file; the full report goes to `out/tests/<code>.<target>.json`. A language without `texts.json` is skipped.
+There is one test per ancient language, `tests/test_<code>.py`, on the shared backbone `tests/harness.py`. Each transcribes and respells the first `SENTENCES` lines of `data/<code>/texts.json` with the LLM, speaks each respelling with the first `VOICES_PER_GENDER` male and female voices of `voices/<target>.json`, hears every take back with the local phoneme recognizer, and reports the mismatch (the recognizer's frames aligned to the expected phonemes, penalty per unit of expected weight; see `hearing/mismatch.py`) overall, by voice, by sentence, and by mistake. The constants sit at the top of each file; the full report goes to `out/tests/<code>.<target>.json`. A language without `texts.json` is skipped.
 
 You can also run it without installing the script, from this folder: `python -m ancient_language_tts`.
 
@@ -54,7 +57,8 @@ You can also run it without installing the script, from this folder: `python -m 
 | ancient text → modern spelling | `respell(text, language, voice_language)` | `to_ipa` then `respell_ipa`, piece by piece | direct spelling rules, no IPA step |
 | IPA → modern spelling | `respell_ipa(ipa, language, voice_language)` | the tier respells (step 2 below) | the rule engine's IPA table |
 | modern spelling → audio | `speak(text, voice_language, voice=None)` | ElevenLabs (step 3 below) | — |
-| ancient text → audio | `say(text, language, voice_language)` | `to_ipa`, `respell_ipa`, `speak` | rule IPA, direct respelling, `speak` |
+| audio → phonetic report (optional) | `check(ipa, audio)` | a local phoneme recognizer hears the audio and compares it with the IPA | — |
+| ancient text → audio | `say(text, language, voice_language)` | `to_ipa`, `respell_ipa`, `speak` (`attempts_count` times, then `check` each take) | rule IPA, direct respelling, `speak` |
 
 The LLM pipeline is the same for every language: text → IPA → respelling. Every ancient language also has a rule engine (`ancient_language_tts.rule_based`) with the three rule-based conversions. Each engine implements that language's `data/<code>/phonology.txt` (text → IPA, with syllables and stress) and its `respelling/<target>.txt` files, and is checked against the bundled examples. Each language's rules live in a package `rule_based/<code>_rules/` (Ecclesiastical Latin: `rule_based/lat_ecc_it/`).
 
@@ -161,6 +165,7 @@ LLM answers are cached under `.cache/ancient-language-tts/llm/`, and the audio u
 ```bash
 ancient-language-tts say "Arma virumque cano" -l lat-ecc -o out/arma.mp3    # IPA, respelling, audio
 ancient-language-tts say "Arma virumque cano" -l lat-ecc -o out/arma.mp3 --rules --json
+ancient-language-tts say "Arma virumque cano" -l lat-ecc -o out/arma.mp3 --attempts 3  # keep the best of 3 takes
 ancient-language-tts translate "I sing of war and of a man" -l lat-ecc --from en
 ancient-language-tts normalize "Arma uirumque cano" -l lat-ecc               # → Arma virumque canō
 ancient-language-tts ipa "φίλος" -l grc                                       # LLM (default)
@@ -172,6 +177,7 @@ ancient-language-tts ipa text.txt -l grc --format chunks > chunks.json        # 
 ancient-language-tts respell-ipa chunks.json -l grc -m el                     # each piece with its own text
 ancient-language-tts respell-ipa "ˈpʰi.los" -l grc -m el --text "φίλος"
 ancient-language-tts speak "Cèssar" -m it -o out/caesar.mp3
+ancient-language-tts check "ˈtʃɛ.sar" out/caesar.mp3 -l lat-ecc               # phonetic report of a recording
 ancient-language-tts languages              # codes, default voice languages, LLM pair files, rule engines
 ancient-language-tts prompt -l lat-ecc              # the IPA system prompt
 ancient-language-tts prompt respell -l lat-ecc -m it   # the respelling system prompt
@@ -180,13 +186,14 @@ ancient-language-tts prompt normalize -l lat-ecc       # the normalization syste
 
 | subcommand | argument | its own options | shared options | prints |
 |---|---|---|---|---|
-| `say` | text | `-l` (required), `-m`, `--rules`, `-o/--out FILE` (required), `--json` | LLM, speech, cache | IPA line and respelling; with `--json`, `{text, language, voice_language, method, ipa, respelling, path, bytes}` |
+| `say` | text | `-l` (required), `-m`, `--rules`, `-o/--out FILE` (required), `--attempts N`, `--json` | LLM, speech, cache | IPA line and respelling, and with `--attempts` the heard line and each take's mismatch; with `--json`, `{text, language, voice_language, method, ipa, respelling, path, bytes}`, plus `report` and `takes` with `--attempts` |
 | `translate` | text in a modern language | `-l`, `--from LANGUAGE` (the passage's language; default: the model identifies it) | LLM, cache | the ancient line |
 | `normalize` | ancient text | `-l` | LLM, cache | the normalized line |
 | `ipa` | ancient text | `-l`, `--rules`, `--format line\|tokens\|chunks` | LLM, cache | the IPA line, the token list as JSON, or `[{text, ipa}, ...]` as JSON |
 | `respell` | ancient text | `-l`, `-m`, `--rules` | LLM, cache | the respelling |
 | `respell-ipa` | an IPA line, or the JSON of `ipa --format chunks` | `-l`, `-m`, `--rules`, `--text TEXT` (the original passage, for word boundaries) | LLM, cache | the respelling |
 | `speak` | modern spelling | `-m` (required), `-o/--out FILE` (required) | speech, cache | JSON: `{path, bytes, voice_language}` |
+| `check` | an IPA line (or the JSON of `ipa --format chunks`), then an audio file | `-l`, `--json` | — | the phonetic report: mismatch, expected and heard lines, the mistakes; with `--json`, `PhoneticReport.as_dict()` |
 | `languages` | — | `--json` | — | the ancient languages with their default voice language, pair files and rule engines, then the voice languages; with `--json`, `{languages, voice_languages}` |
 | `prompt` | `ipa` (default), `respell` or `normalize` | `-l`, `-m` | — | that step's system prompt |
 
@@ -200,18 +207,19 @@ The shared groups:
 
 ## Python interface
 
-Everything below is importable from `ancient_language_tts` (here `alt`). The submodules `alt.llm`, `alt.rule_based`, `alt.chunks`, `alt.ipa_tokens` are imported with the package; `alt.check` needs `pip install 'ancient-language-tts[check]'` and `from ancient_language_tts import check`.
+Everything below is importable from `ancient_language_tts` (here `alt`). The submodules `alt.llm`, `alt.rule_based`, `alt.chunks`, `alt.ipa_tokens` are imported with the package. The phoneme recognizer behind `alt.check` is the submodule `hearing`; it needs `pip install 'ancient-language-tts[check]'` and is imported only when a check runs.
 
 ### Pipeline functions
 
 ```python
-alt.say(text, language, voice_language=None, *, method="llm", voice=None, seed=None, output=None, tier=None, effort=None, **settings) -> Reading
+alt.say(text, language, voice_language=None, *, method="llm", voice=None, seed=None, output=None, attempts_count=None, tier=None, effort=None, **settings) -> Reading
 alt.translate(text, language, *, written_in=None, tier=None, effort=None, **settings) -> str
 alt.normalize(text, language, *, tier=None, effort=None, **settings) -> str
 alt.to_ipa(text, language, *, method="llm", tier=None, effort=None, **settings) -> Transcription
 alt.respell(text, language, voice_language=None, *, method="llm", tier=None, effort=None, **settings) -> str
 alt.respell_ipa(ipa, language, voice_language=None, *, method="llm", tier=None, effort=None, **settings) -> str
 alt.speak(text, voice_language, *, voice=None, seed=None, output=None, **settings) -> Audio
+alt.check(ipa, audio, language=None, *, pause_ms=None) -> PhoneticReport
 alt.prompt(step, language, voice_language=None) -> str
 ```
 
@@ -221,18 +229,20 @@ alt.prompt(step, language, voice_language=None) -> str
 - `tier` and `effort` left as None come from the settings (`ANCIENT_TTS_TIER`, `ANCIENT_TTS_EFFORT`, default `"high"` and `"ultra"`). `tier` is one of `alt.TIERS` (`"high"`, `"medium"`, `"low"`); `effort` one of `alt.EFFORTS` (`"ultra"`, `"high"`, `"medium"`, `"low"`, `"basic"`; see the table above). Both are ignored with `method="rules"`.
 - `**settings` are any keys of [`Settings`](#settings). They apply to that call only. An unknown key raises `TypeError`.
 - `say` runs the whole pipeline and returns a [`Reading`](#results). With `method="llm"` it makes the same calls as `to_ipa` then `respell_ipa`, which are the calls `respell` makes; with `method="rules"` the IPA is the rule engine's and the respelling is the direct one `respell` gives. The audio is written to `output` when set.
+- `attempts_count` makes `say` choose among takes. With `attempts_count=n` it speaks the respelling `n` times with the seeds `seed`, `seed + 1`, ... (`seed` left out: 0, 1, ...), checks each take against the IPA (`check`), and keeps the take with the lowest mismatch (the earliest on a tie). The `Reading` then also has that take's `report` and every take in `takes`. The seeds make the takes repeatable, so a rerun hits the audio cache. Left as None (the default), `say` speaks once, checks nothing, and never loads the recognizer. It needs the `[check]` extra, and `say` raises `ImportError` before any paid call when it is missing.
 - `translate` takes a passage in a modern language (`written_in` is a code such as `"en"` or a name such as `"German"`; left out, the model identifies it) and transcreates it: the line should read as native text of that time, not word for word. Its examples are `data/<code>/texts.json` and the sentences of `examples.txt`, each glossed once into the passage's language by the first model of the tier. `normalize` takes an ancient passage in another edition's convention and rewrites the same words into the spelling and marks of `data/<code>/texts.json`. Both return a line ready for `to_ipa`.
 - `to_ipa` returns a [`Transcription`](#results), one chunk per piece the passage was cut into (see `max_chars`).
 - `respell` turns ancient text into modern spelling: with `"llm"`, `to_ipa` then `respell_ipa` piece by piece; with `"rules"`, the engine's direct spelling rules.
 - `respell_ipa` takes a `Transcription` (or any list of `{"text", "ipa"}` chunks) as it is, so each piece of IPA is respelled with the text it came from; the LLM uses the text for word boundaries only. It also takes a bare token list, or a written IPA line (read with `ipa_tokens.parse`, which may raise `IpaParseError`). Either is cut on sentence boundaries and respelled without text. `alt.chunks.from_ipa(tokens, text)` pairs a token list with its text where the sentences line up.
 - `speak` sends modern spelling to ElevenLabs and returns [`Audio`](#results), written to `output` when set. `voice` is an ElevenLabs voice id; it defaults to the `voice` setting (`ELEVENLABS_VOICE_ID`), then the voice language's bundled voice. `seed` (0 to 4294967295) asks for a repeatable take; ElevenLabs gives it on a best-effort basis.
+- `check` hears `audio` with a local phoneme recognizer (ZIPA) and compares it with `ipa`, what the audio should say, and returns a [`PhoneticReport`](#results). `ipa` is a `Transcription` (which knows its language), a list of chunks, a token list, or a written IPA line; `language` is needed for all but a `Transcription`. `audio` is a file path, encoded bytes (an `Audio` works), or a 16 kHz numpy waveform. A silence of `pause_ms` (default 300) or longer is a space in the heard line. The recognizer weights (~1.2 GB, or `ZIPA_MODEL_FILE=model.int8.onnx` for ~300 MB) download from the Hugging Face Hub on first use. It is the same measure `tests/harness.py` reports.
 - `prompt` returns the system prompt one LLM step sends, as the model receives it. `step` is `"ipa"`, `"respell"` (needs a voice language; the default one when left out) or `"normalize"` (`alt.PROMPT_STEPS`).
 - An LLM or ElevenLabs failure, or a missing key, raises `TTSError`.
 
 ### `Pipeline`
 
 ```python
-alt.Pipeline(language, voice_language=None, *, method="llm", tier=None, effort=None, voice=None, settings=None, **settings)
+alt.Pipeline(language, voice_language=None, *, method="llm", tier=None, effort=None, voice=None, attempts_count=None, settings=None, **settings)
 ```
 
 A frozen object that holds a language, a voice language (resolved to codes; left out, the language's default) and the keywords to call the pipeline functions with. Construction checks the language, the method, and the setting names, and reads no keys or environment.
@@ -241,6 +251,7 @@ A frozen object that holds a language, a voice language (resolved to codes; left
 |---|---|
 | `.language`, `.voice_language` | the codes, e.g. `"lat-ecc"`, `"it"` |
 | `.method`, `.tier`, `.effort`, `.voice` | as given (None means the settings decide) |
+| `.attempts_count` | as given: `say` keeps the best of that many takes (None: one take, no check) |
 | `.settings` | the other settings, as a dict (API keys are masked in `repr`) |
 | `.say(text, *, seed=None, output=None, **overrides) -> Reading` | `alt.say` with the stored values |
 | `.translate(text, *, written_in=None, **overrides) -> str` | `alt.translate` into the language |
@@ -249,6 +260,7 @@ A frozen object that holds a language, a voice language (resolved to codes; left
 | `.respell(text, **overrides) -> str` | `alt.respell` into the voice language |
 | `.respell_ipa(ipa, **overrides) -> str` | `alt.respell_ipa` into the voice language |
 | `.speak(text, *, seed=None, output=None, **overrides) -> Audio` | `alt.speak` with the voice language and voice |
+| `.check(ipa, audio, *, pause_ms=None) -> PhoneticReport` | `alt.check` in the language |
 | `.prompt(step="ipa") -> str` | `alt.prompt` for the pair |
 | `.replace(**changes) -> Pipeline` | a copy with some fields or settings changed; settings are merged. Changing `language` without `voice_language` moves to the new language's default voice language. |
 
@@ -294,9 +306,34 @@ json.dumps(ipa) # serializes as the plain list
 | `.method` | `"llm"` or `"rules"` |
 | `.ipa` | the `Transcription` |
 | `.respelling` | the modern spelling the voice read; also `str(reading)` |
-| `.audio` | the `Audio` |
+| `.audio` | the `Audio` (with `attempts_count`, the chosen take) |
+| `.report` | with `attempts_count`, the chosen take's `PhoneticReport`; else None |
+| `.takes` | with `attempts_count`, every `Take` in the order spoken; else `()` |
 | `.save(path) -> Path` | writes the audio |
-| in a notebook | the text, IPA, respelling and a player |
+| `.check(*, pause_ms=None) -> PhoneticReport` | `.report` when `say` already checked it, else `alt.check(reading.ipa, reading.audio)` now |
+| in a notebook | the text, IPA, respelling, a player, and the mismatch when checked |
+
+**`PhoneticReport`** (frozen dataclass), returned by `check`:
+
+```python
+report = alt.check(reading.ipa, reading.audio)
+report.mismatch      # 0.039: penalty per unit of expected weight; 0 is perfect, lower is better
+print(report)        # the mismatch, the expected and heard lines, and each mistake
+```
+
+| member | |
+|---|---|
+| `.mismatch` | the summed penalty of the mistakes divided by the summed weight of the expected phonemes (a consonant weighs 1, a vowel 2, a stressed vowel 4) |
+| `.language` | the ancient language |
+| `.expected`, `.heard` | the IPA line meant, and the line heard (no stress or syllable marks; a space at each pause) |
+| `.penalty`, `.weight` | the two sides of `mismatch` |
+| `.expected_phonemes`, `.heard_phonemes`, `.frames` | how many phonemes were expected, heard (repeats merged), and confident recognizer frames there were |
+| `.confidence` | the recognizer's mean confidence over the heard phonemes |
+| `.mistakes` | `MistakeGroup`s, one per (expected, heard) pair, largest share of the mismatch first: `expected`, `heard` (None for a missing or extra sound), `times`, `penalty`, `total`, `contribution` (the shares sum to `mismatch`), `words` |
+| `.comparison` | the full alignment (`hearing.Comparison`), for digging deeper |
+| `.as_dict()` | JSON-ready data, without the alignment |
+
+**`Take`** (frozen dataclass), one per attempt of `say`: `.seed`, `.audio`, `.report`.
 
 **`Chunk`** is the `TypedDict` `{"text": str, "ipa": list[str]}`.
 
@@ -368,7 +405,7 @@ Also exported: `alt.TIERS`, `alt.EFFORTS`, `alt.TIER_MODELS`, `alt.METHODS`, `al
 | `alt.UnknownLanguageError` | `ValueError` | no ancient or modern language has that code or name |
 | `alt.UnsupportedPairError` | `ValueError` | no pair file or rule engine respells that language into that voice language |
 
-A bad `method`, `tier`, `effort`, or setting name raises `ValueError` or `TypeError`.
+A bad `method`, `tier`, `effort`, `attempts_count`, or setting name raises `ValueError` or `TypeError`. A check without the `[check]` extra installed raises `ImportError`.
 
 ### `alt.llm`: the LLM steps and single-line scoring
 
@@ -449,19 +486,21 @@ The model still writes a line of text. `ipa_tokens.parse` reads it by longest ma
 
 `chunks.MAX_CHARS` is the default limit, 1000.
 
-### `check`: hearing the audio back
+### `hearing`: the phoneme recognizer
+
+`alt.check` is the way in. Underneath it, `hearing` runs the recognizer and the alignment step by step:
 
 ```python
-from ancient_language_tts import check      # pip install 'ancient-language-tts[check]'
+from ancient_language_tts import hearing    # pip install 'ancient-language-tts[check]'
 
-check.hear(audio, "lat-ecc")                          # the token list heard, in the language's phonemes
-frames = check.recognize_phonemes(audio, language="lat-ecc")
-result = check.compare(reading.ipa.tokens, frames, "lat-ecc")
-result.mismatch                                       # penalty per unit of expected weight; 0 is perfect
+hearing.hear(audio, "lat-ecc")                        # the token list heard, in the language's phonemes
+frames = hearing.recognize_phonemes(audio, language="lat-ecc")
+result = hearing.compare(reading.ipa.tokens, frames, "lat-ecc")
+result.mismatch                                       # what alt.check reports
 result.breakdown()                                    # MistakeGroup per (expected, heard), largest first
 ```
 
-`audio` is a file path, encoded bytes (an `Audio` works), or a numpy waveform with `sample_rate`. The ZIPA ONNX weights (~1.2 GB, or `ZIPA_MODEL_FILE=model.int8.onnx` for ~300 MB) download from the Hugging Face Hub on first use.
+`audio` is a file path, encoded bytes (an `Audio` works), or a numpy waveform with `sample_rate`.
 
 | function | |
 |---|---|
@@ -491,7 +530,7 @@ Progress goes to the `ancient_language_tts` logger. Set `ancient_language_tts.ll
 | `data/<code>/examples.txt` | Worked passages in that ancient language and the IPA the rules require. The IPA prompt tells the model to learn the decisions they make and apply them. |
 | `data/<code>/texts.json` | Sample texts written in our spelling standard. They are the examples of `normalize`, and with the sentences of `examples.txt`, of `translate`. |
 | `data/<code>/phonemes.json` | A JSON list of that language's phonemes, the only sounds an IPA token may be (the `Symbols` section of `phonology.txt`). The IPA prompt lists them. |
-| `data/<code>/zipa.json` | How the phone recognizer's tokens (`data/zipa_tokens.json`) map onto that language's phonemes, for `check.hear`. |
+| `data/<code>/zipa.json` | How the phone recognizer's tokens (`data/zipa_tokens.json`) map onto that language's phonemes, for `hearing.hear` and `check`. |
 | `data/<code>/respelling/<modern>.txt` | Which of the modern spellings stands in for each sound of `<code>`. |
 | `data/<code>/respelling/<modern>.examples.txt` | Worked lines: the original text, then the IPA, then the respelling those pair rules require. |
 

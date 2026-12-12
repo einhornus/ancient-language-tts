@@ -5,7 +5,7 @@
 The table holds a distance, from 0 to 1, between every phoneme a language
 can expect (`data/<code>/phonemes.json`) and every glyph a recognized frame
 can carry (ZIPA's own characters, and what each language's `zipa.json`
-turns them into). check/mismatch.py reads it; a pair it lacks costs 1.
+turns them into). hearing/mismatch.py reads it; a pair it lacks costs 1.
 
 Distances follow a rule of thumb:
 
@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from ancient_language_tts import ipa_tokens  # noqa: E402
-from ancient_language_tts.check import conditioning  # noqa: E402
+from ancient_language_tts.hearing import conditioning  # noqa: E402
 
 DATA = ROOT / "ancient_language_tts" / "data"
 OUT = DATA / "phoneme_distances.json"
@@ -285,7 +285,7 @@ def distance(a: str, b: str) -> float:
 
 def universe() -> tuple[list[str], list[str]]:
     """(expected phonemes of every language, every glyph a frame may carry)."""
-    from ancient_language_tts.check.phonemes import SPECIAL_TOKENS, ZIPA_TOKENS
+    from ancient_language_tts.hearing.phonemes import SPECIAL_TOKENS, ZIPA_TOKENS
 
     model = [t for t in ZIPA_TOKENS if t not in SPECIAL_TOKENS]
     expected: set[str] = set()

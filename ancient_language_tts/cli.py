@@ -1,6 +1,7 @@
 """Command line. One subcommand per step of the pipeline, and `say` for all of them.
 
     ancient-language-tts say "Arma virumque cano" -l lat-ecc -o out/arma.mp3
+    ancient-language-tts say "Arma virumque cano" -l lat-ecc -o out/arma.mp3 --attempts 3
     ancient-language-tts translate "I sing of war and of a man" -l lat-ecc --from en
     ancient-language-tts normalize "Arma uirumque cano" -l lat-ecc
     ancient-language-tts ipa "Arma virumque cano" -l lat-ecc
@@ -8,6 +9,7 @@
     ancient-language-tts respell-ipa "ˈpʰi.los" -l grc -m el
     ancient-language-tts speak "Cèssar" -m it -o out/caesar.mp3
     ancient-language-tts languages
+    ancient-language-tts check "ˈar.ma viˈrum.kʷɛ ˈka.nɔ" out/arma.mp3 -l lat-ecc
     ancient-language-tts prompt respell -l lat-ecc -m it
 
 `-l/--language` is the ancient language and `-m/--voice-language` the
@@ -82,10 +84,11 @@ def _say(args: argparse.Namespace) -> int:
         args.voice_language,
         method=args.method,
         output=args.out,
+        attempts_count=args.attempts_count,
         **{**_llm_settings(args), **_speech_settings(args)},
     )
     if args.json:
-        _dump({
+        payload: dict[str, Any] = {
             "text": reading.text,
             "language": reading.language,
             "voice_language": reading.voice_language,
@@ -94,11 +97,20 @@ def _say(args: argparse.Namespace) -> int:
             "respelling": reading.respelling,
             "path": args.out,
             "bytes": len(reading.audio),
-        })
+        }
+        if reading.report is not None:
+            payload["report"] = reading.report.as_dict()
+            payload["takes"] = [{"seed": t.seed, "mismatch": t.report.mismatch} for t in reading.takes]
+        _dump(payload)
     else:
         print(f"ipa         {reading.ipa}")
         print(f"respelling  {reading.respelling}")
         print(f"audio       {args.out} ({len(reading.audio)} bytes)")
+        if reading.report is not None:
+            best = next(t for t in reading.takes if t.audio is reading.audio)
+            scores = ", ".join(f"{t.report.mismatch:.3f}" for t in reading.takes)
+            print(f"heard       {reading.report.heard}")
+            print(f"mismatch    {reading.report.mismatch:.3f} (seed {best.seed}; takes: {scores})")
     return 0
 
 
@@ -164,6 +176,15 @@ def _ipa_chunks(args: argparse.Namespace) -> list[chunks.Chunk]:
 def _speak(args: argparse.Namespace) -> int:
     audio = api.speak(_load_text(args.text), args.voice_language, output=args.out, **_speech_settings(args))
     _dump({"path": args.out, "bytes": len(audio), "voice_language": languages.modern(args.voice_language).code})
+    return 0
+
+
+def _check(args: argparse.Namespace) -> int:
+    report = api.check(_ipa_chunks(args), args.audio, args.language)
+    if args.json:
+        _dump(report.as_dict())
+    else:
+        print(report)
     return 0
 
 
@@ -278,6 +299,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("text", help=text_help)
     p.add_argument("-o", "--out", required=True, help="audio file to write")
+    p.add_argument(
+        "--attempts", dest="attempts_count", type=int, metavar="N",
+        help="speak N takes, hear each back, keep the one closest to the IPA (needs the [check] extra)",
+    )
     p.add_argument("--json", action="store_true", help="print the IPA, respelling, and file as JSON")
     p.set_defaults(run=_say)
 
@@ -335,6 +360,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", required=True, help="audio file to write")
     p.set_defaults(run=_speak)
 
+    p = sub.add_parser(
+        "check", help="hear an audio file and compare it with the IPA it should say (needs [check])",
+        parents=[o["common"], o["language"]],
+    )
+    p.add_argument("ipa", help="the IPA line, the JSON `ipa --format chunks` prints, a UTF-8 file of either, or -")
+    p.add_argument("audio", help="the audio file to hear")
+    p.add_argument("--json", action="store_true", help="print the report as JSON")
+    p.set_defaults(run=_check, text=None)
+
     p = sub.add_parser("languages", help="list the languages, voice languages, and bundled pairs",
                        parents=[o["common"]])
     p.add_argument("--json", action="store_true", help="print the list as JSON")
@@ -370,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.getLogger("pydantic_ai").setLevel(logging.WARNING)
     try:
         return args.run(args)
-    except (RuntimeError, ValueError, OSError) as exc:
+    except (RuntimeError, ValueError, ImportError, OSError) as exc:
         print(f"ancient-language-tts: {exc}", file=sys.stderr)
         return 2
 

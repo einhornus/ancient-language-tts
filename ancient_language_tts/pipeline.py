@@ -22,9 +22,9 @@ from typing import Any
 
 from . import api, chunks, config, languages
 from .config import Effort, Tier
-from .results import Audio, Reading, Transcription
+from .results import Audio, PhoneticReport, Reading, Transcription
 
-_FIELDS = ("language", "voice_language", "method", "tier", "effort", "voice")
+_FIELDS = ("language", "voice_language", "method", "tier", "effort", "voice", "attempts_count")
 
 
 @dataclass(frozen=True, init=False, repr=False)
@@ -37,6 +37,7 @@ class Pipeline:
     tier: Tier | None
     effort: Effort | None
     voice: str | None
+    attempts_count: int | None
     settings: Mapping[str, Any]
 
     def __init__(
@@ -48,6 +49,7 @@ class Pipeline:
         tier: Tier | None = None,
         effort: Effort | None = None,
         voice: str | None = None,
+        attempts_count: int | None = None,
         settings: Mapping[str, Any] | None = None,
         **more_settings: Any,
     ) -> None:
@@ -56,12 +58,14 @@ class Pipeline:
         merged = {**(settings or {}), **more_settings}
         config._check_keys(merged)
         api._method(method)
+        api._attempts(attempts_count)
         object.__setattr__(self, "language", ancient.code)
         object.__setattr__(self, "voice_language", modern.code)
         object.__setattr__(self, "method", method)
         object.__setattr__(self, "tier", tier)
         object.__setattr__(self, "effort", effort)
         object.__setattr__(self, "voice", voice)
+        object.__setattr__(self, "attempts_count", attempts_count)
         object.__setattr__(self, "settings", dict(merged))
 
     def __repr__(self) -> str:
@@ -126,8 +130,14 @@ class Pipeline:
             self.voice_language,
             seed=seed,
             output=output,
-            **self._options(overrides, "method", "tier", "effort", "voice"),
+            **self._options(overrides, "method", "tier", "effort", "voice", "attempts_count"),
         )
+
+    def check(
+        self, ipa: Sequence[chunks.Chunk] | Sequence[str] | str, audio: Any, *, pause_ms: int | None = None
+    ) -> PhoneticReport:
+        """`api.check` of `audio` against `ipa`, in this pipeline's language."""
+        return api.check(ipa, audio, self.language, pause_ms=pause_ms)
 
     def prompt(self, step: api.PromptStep = "ipa") -> str:
         """`api.prompt` for this pipeline's language and voice language."""

@@ -1,9 +1,9 @@
 """How far the frames heard in the audio are from the IPA that was meant.
 
-    from ancient_language_tts import check
+    from ancient_language_tts import hearing
 
-    frames = check.recognize_phonemes(audio, language="lat-ecc")
-    result = check.compare(expected_tokens, frames)
+    frames = hearing.recognize_phonemes(audio, language="lat-ecc")
+    result = hearing.compare(expected_tokens, frames)
     result.mismatch          # 0.12: penalty per unit of expected weight
     result.mistakes          # [Mistake(kind="substituted", expected="t", heard="d", ...), ...]
     result.breakdown()       # the mistakes grouped by (expected, heard), largest first

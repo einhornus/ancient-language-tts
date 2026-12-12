@@ -123,7 +123,7 @@ def hear(
     pauses for `pause_ms` or longer. The recognizer gives no stress,
     syllable dots or punctuation.
 
-    Built from the frames the way `check.compare` sees them
+    Built from the frames the way `hearing.compare` sees them
     (`mismatch.prepare_frames`): repeated frames of one sound collapsed,
     modifier frames attached, then each frame's top glyph, cut into the
     language's tokens.

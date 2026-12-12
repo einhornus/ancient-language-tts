@@ -1,18 +1,18 @@
 """Check generated audio by recognizing its phonemes with a local ZIPA model.
 
-    from ancient_language_tts import check
+    from ancient_language_tts import hearing
 
-    check.hear("out/lat-ecc.it.1.mp3", "lat-ecc")
+    hearing.hear("out/lat-ecc.it.1.mp3", "lat-ecc")
     # ["b", "ɔ", "r", "ɛ", "a", "s", " ", "ɛ", "t", ...]   tokens of lat-ecc
-    frames = check.recognize_phonemes(audio_bytes, language="grc")
+    frames = hearing.recognize_phonemes(audio_bytes, language="grc")
     # [{"start_ms": 40, "end_ms": 60, "confidence": 0.93,
     #   "probas": [("p", 0.81), ("b", 0.12), ...]}, ...]   one per confident frame
-    check.phonemes_from_frames(frames, language="grc")
+    hearing.phonemes_from_frames(frames, language="grc")
     # [{"phoneme": "pʰ", "start_ms": 40, "end_ms": 120, "confidence": 0.93,
     #   "probas": [("p", 0.81), ("b", 0.12), ...]}, ...]
-    check.recognize("out/eme.en.1.mp3")
+    hearing.recognize("out/eme.en.1.mp3")
     # the model's own IPA, not conditioned on a language
-    check.compare(expected_tokens, frames).mismatch
+    hearing.compare(expected_tokens, frames).mismatch
     # 0.12: frames aligned to the expected phonemes, penalty per weight (mismatch.py)
 
 ZIPA is a multilingual phone recognizer (88 training languages) that writes

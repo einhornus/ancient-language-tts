@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Local phoneme recognition for checking generated audio (ancient_language_tts.check).
+# Local phoneme recognition for checking generated audio (ancient_language_tts.hearing).
 check = [
     "numpy>=1.24",
     "onnxruntime>=1.16",

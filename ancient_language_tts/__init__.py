@@ -8,6 +8,9 @@ Bring your own keys: OpenRouter for the LLM calls, ElevenLabs for the speech.
     print(reading.ipa, reading.respelling)
     reading.save("out/arma.mp3")
 
+    reading = alt.say("Arma virumque cano", "lat-ecc", attempts_count=3)
+    reading.report.mismatch          # the best of three takes, as the recognizer hears it
+
 Each step is also a function of its own:
 
     text = alt.translate("I sing of war and of a man", "lat-ecc", written_in="en")
@@ -15,6 +18,7 @@ Each step is also a function of its own:
     ipa = alt.to_ipa(text, "lat-ecc")                          # Transcription
     line = alt.respell_ipa(ipa, "lat-ecc", "it")               # or alt.respell(text, ...)
     audio = alt.speak(line, "it", output="out/lat-ecc.mp3")
+    report = alt.check(ipa, audio)                             # PhoneticReport; needs [check]
 
 `Pipeline` keeps a language, a voice language, and settings for repeated
 calls, and `configure` sets defaults for the whole process:
@@ -26,7 +30,8 @@ The *language* is the ancient language, the *voice language* the modern
 language the voice reads in, and the *voice* an ElevenLabs voice id.
 `method` is "llm" (the same text → IPA → respelling pipeline for every
 language) or "rules" (the deterministic engine in `rule_based`). Scoring
-and improving single lines lives in `alt.llm`.
+and improving single lines lives in `alt.llm`. The phoneme recognizer
+behind `check` is `ancient_language_tts.hearing`, imported only when used.
 """
 
 from . import chunks, ipa_tokens, llm, rule_based
@@ -35,6 +40,7 @@ from .api import (
     PROMPT_STEPS,
     Method,
     PromptStep,
+    check,
     normalize,
     prompt,
     respell,
@@ -55,7 +61,7 @@ from .languages import AncientLanguage, ModernLanguage
 from .languages import ancient as language
 from .languages import modern as voice_language
 from .pipeline import Pipeline
-from .results import Audio, Reading, Transcription
+from .results import Audio, PhoneticReport, Reading, Take, Transcription
 
 __version__ = "0.3.0"
 
@@ -71,6 +77,7 @@ __all__ = [
     "Method",
     "ModernLanguage",
     "PROMPT_STEPS",
+    "PhoneticReport",
     "Pipeline",
     "PromptStep",
     "Reading",
@@ -78,11 +85,13 @@ __all__ = [
     "TIERS",
     "TIER_MODELS",
     "TTSError",
+    "Take",
     "Tier",
     "Transcription",
     "UnknownLanguageError",
     "UnsupportedPairError",
     "VOICE_LANGUAGES",
+    "check",
     "chunks",
     "configure",
     "current_settings",

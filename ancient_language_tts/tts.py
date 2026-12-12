@@ -58,6 +58,7 @@ log = logging.getLogger("ancient_language_tts")
 URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 _TIMEOUT = 180.0
 _SEED_MAX = 4_294_967_295
+SEED_MAX = _SEED_MAX  # the largest seed ElevenLabs takes
 
 # Loudness every take is brought to: the mean power of the gated speech
 # blocks, in dB below full scale. -23 is the EBU R128 broadcast level, and

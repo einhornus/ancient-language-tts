@@ -9,14 +9,14 @@ Each test names an (ancient, modern) pair and its constants, then calls
 3. speaks each respelling with the first `voices_per_gender` male and the
    first `voices_per_gender` female voices of voices/<target>.json (the
    language's built-in voice when there is no voices file), and hears each
-   take back with the local phoneme recognizer (ancient_language_tts.check),
+   take back with the local phoneme recognizer (alt.check),
 4. scores each take against the expected IPA and reports the metrics:
    overall, by voice, every take ranked, and the mistakes behind them.
 
-The metric is the mismatch of check.compare: the recognizer's frames are
+The metric is the mismatch of alt.check: the recognizer's frames are
 aligned to the expected phonemes, and the penalty of the mistakes is divided
 by the summed weight of the expected phonemes (1 a consonant, 2 a vowel,
-4 a stressed vowel; see check/mismatch.py). 0 is a perfect match. `pooled`
+4 a stressed vowel; see hearing/mismatch.py). 0 is a perfect match. `pooled`
 divides the summed penalty by the summed weight (long sentences weigh more);
 `mean`, `median` and `stdev` are over takes; for one voice that is one
 take per sentence, so its `stdev` is the spread of its score between
@@ -230,21 +230,17 @@ def _speak(row: dict, voice: dict, target: str) -> bytes | str:
 
 
 def _hear(audio: bytes, source: str, expected: list[str]) -> dict:
-    from ancient_language_tts import check
-
-    frames = check.recognize_phonemes(audio, language=source)
-    comparison = check.compare(expected, frames)
-    heard = comparison.frames  # collapsed, modifiers attached: what was aligned
+    report = alt.check(expected, audio, source, pause_ms=PAUSE_MS)
     return {
-        "heard": alt.ipa_tokens.render(comparison.heard_tokens(PAUSE_MS)),
-        "mismatch": comparison.mismatch,
-        "distance": comparison.penalty,
-        "expected_phonemes": len(comparison.expected),
-        "expected_weight": comparison.weight,
-        "heard_phonemes": len(heard),
-        "frames": len(frames),
-        "confidence": sum(f["confidence"] for f in heard) / len(heard) if heard else None,
-        "mistakes": [m.to_dict() for m in comparison.breakdown()],
+        "heard": report.heard,
+        "mismatch": report.mismatch,
+        "distance": report.penalty,
+        "expected_phonemes": report.expected_phonemes,
+        "expected_weight": report.weight,
+        "heard_phonemes": report.heard_phonemes,
+        "frames": report.frames,
+        "confidence": report.confidence,
+        "mistakes": [m.to_dict() for m in report.mistakes],
     }
 
 
