@@ -158,8 +158,8 @@ def _gloss_batch(batch: list[str], language: AncientLanguage, modern: str) -> di
     return found
 
 
-def example_pairs(target: str, modern: str, tier: Tier = "high") -> Pairs:
-    """Each translation example of `target` with its translation into `modern`.
+def example_pairs(language: str, modern: str, tier: Tier = "high") -> Pairs:
+    """Each translation example of `language` with its translation into `modern`.
 
     Returns `(modern line, ancient line)` pairs. The first model of `tier`
     (or of `models`, when set) translates them. A gloss that is missing or
@@ -167,7 +167,7 @@ def example_pairs(target: str, modern: str, tier: Tier = "high") -> Pairs:
     cannot translate, the next model does. Raises `TTSError` when a line is
     left untranslated by every model.
     """
-    language = languages.ancient(target)
+    language = languages.ancient(language)
     texts = rules.translation_examples(language.code)
     remember = config.current().cache
     glossed: dict[str, str] = {}
@@ -324,8 +324,8 @@ def _user_lines(language: AncientLanguage, modern: str | None, context: str, tex
 # --- Drafting ----------------------------------------------------------------
 
 
-def system_prompt(target: str, pairs: Pairs, modern: str | None = None) -> str:
-    language = languages.ancient(target)
+def system_prompt(language: str, pairs: Pairs, modern: str | None = None) -> str:
+    language = languages.ancient(language)
     return (
         f"You are a master author of {language.name} ({language.era}). You "
         f"transcreate passages written in {_passage_language(modern)} into "
@@ -358,16 +358,16 @@ def user_prompt(text: str, language: AncientLanguage, modern: str | None = None,
 
 def translate(
     text: str,
-    target: str,
+    language: str,
     *,
-    source: str | None = None,
-    tier: Tier = "high",
-    effort: Effort = "ultra",
+    written_in: str | None = None,
+    tier: Tier | None = None,
+    effort: Effort | None = None,
     **settings: Any,
 ) -> str:
-    """Transcreate `text`, written in a modern language, into the ancient language `target`.
+    """Transcreate `text`, written in a modern language, into the ancient `language`.
 
-    `source` names the passage's language (a code such as "en", or any name
+    `written_in` names the passage's language (a code such as "en", or any name
     such as "German"); when it is None the model identifies it and the
     examples are glossed in English. `effort` decides how the models of
     `tier` are used (see `llm.ensemble`), as for `normalize`. The first
@@ -375,12 +375,13 @@ def translate(
     `max_chars` is split on sentence boundaries; each piece is transcreated
     with the whole passage and the pieces already written as context, and
     the pieces are joined in order with a space. When `models` is set, that
-    list is the tier. Settings are the settings of `config`.
+    list is the tier. Settings are the settings of `config`; `tier` and
+    `effort` left as None come from them (default "high" and "ultra").
     """
-    ensemble.check(effort)
-    language = languages.ancient(target)
-    modern = modern_name(source)
+    language = languages.ancient(language)
+    modern = modern_name(written_in)
     with config.scope(**settings):
+        tier, effort = ensemble.choose(tier, effort)
         full = text.strip()
         parts = chunks.split(full)
         if not parts:
@@ -469,8 +470,8 @@ def _draft(
 # --- Scoring -----------------------------------------------------------------
 
 
-def score_system_prompt(target: str, pairs: Pairs, modern: str | None = None) -> str:
-    language = languages.ancient(target)
+def score_system_prompt(language: str, pairs: Pairs, modern: str | None = None) -> str:
+    language = languages.ancient(language)
     return (
         "Your task is to judge one transcreation of a passage written in "
         f"{_passage_language(modern)} into {language.name}, exactly as written.\n"
@@ -534,41 +535,38 @@ def score_user_prompt(
 def score_translation(
     text: str,
     translated: str,
-    target: str,
-    model: str,
+    language: str,
     *,
-    source: str | None = None,
+    written_in: str | None = None,
+    model: str | None = None,
     **settings: Any,
 ) -> dict[str, Any]:
-    """Score how well `translated` transcreates `text` into the ancient language `target`.
+    """Score how well `translated` transcreates `text` into the ancient `language`.
 
-    `source` names the passage's language, as for `translate`. `model` is
-    one OpenRouter id, and it is the only model asked; it also translates
-    the examples. Settings are the settings of `config`. The dict has
+    `written_in` names the passage's language, as for `translate`. `model`
+    is one OpenRouter id, and it is the only model asked; it also translates
+    the examples. Left as None, it is the first model of the tier. Settings are the settings of `config`. The dict has
     `reasoning` and `score`, which runs from 0 to 1000.
     """
-    cleaned_text, cleaned, name = _check(text, translated, model)
-    language = languages.ancient(target)
-    modern = modern_name(source)
-    settings = dict(settings)
-    settings["models"] = name
+    cleaned_text, cleaned = _check(text, translated)
+    language = languages.ancient(language)
+    modern = modern_name(written_in)
     with config.scope(**settings):
-        llm.require_key()
-        pairs = example_pairs(language.code, _gloss_language(modern))
-        return _judge(cleaned_text, cleaned, language, modern, pairs, "", name)
+        name = ensemble.first_model(model)
+        with config.scope(models=name):
+            llm.require_key()
+            pairs = example_pairs(language.code, _gloss_language(modern))
+            return _judge(cleaned_text, cleaned, language, modern, pairs, "", name)
 
 
-def _check(text: str, translated: str, model: str) -> tuple[str, str, str]:
+def _check(text: str, translated: str) -> tuple[str, str]:
     cleaned_text = text.strip()
     cleaned = translated.strip()
-    name = model.strip()
     if not cleaned_text:
         raise ValueError("text is empty")
     if not cleaned:
         raise ValueError("translation is empty")
-    if not name:
-        raise ValueError("model is empty")
-    return cleaned_text, cleaned, name
+    return cleaned_text, cleaned
 
 
 def _total(scores: dict[str, int]) -> int:
@@ -612,8 +610,8 @@ def _judge(
 # --- Improving ---------------------------------------------------------------
 
 
-def improve_system_prompt(target: str, pairs: Pairs, modern: str | None = None) -> str:
-    language = languages.ancient(target)
+def improve_system_prompt(language: str, pairs: Pairs, modern: str | None = None) -> str:
+    language = languages.ancient(language)
     return (
         f"You are a master author of {language.name} ({language.era}). You "
         f"correct a transcreation of a passage written in "
@@ -666,31 +664,32 @@ def improve_user_prompt(
 def improve_translation(
     text: str,
     translated: str,
-    target: str,
-    model: str,
+    language: str,
     *,
-    source: str | None = None,
+    written_in: str | None = None,
+    model: str | None = None,
     **settings: Any,
 ) -> dict[str, Any]:
     """Rewrite `translated` after scoring it.
 
     The call scores the line as `score_translation` does. The rewrite sees
     that reasoning, the passage, the original line, and the glossed
-    examples. `model` is the only OpenRouter id asked. The dict has `text`,
-    `reasoning`, `score`, and `assessment`.
+    examples. `model` is the only OpenRouter id asked; left as None, it is
+    the first model of the tier. The dict has `text`, `reasoning`, `score`,
+    and `assessment`.
     """
-    cleaned_text, cleaned, name = _check(text, translated, model)
-    language = languages.ancient(target)
-    modern = modern_name(source)
-    settings = dict(settings)
-    settings["models"] = name
+    cleaned_text, cleaned = _check(text, translated)
+    language = languages.ancient(language)
+    modern = modern_name(written_in)
     with config.scope(**settings):
-        llm.require_key()
-        pairs = example_pairs(language.code, _gloss_language(modern))
-        scored = _judge(cleaned_text, cleaned, language, modern, pairs, "", name)
-        revised = _revise(
-            cleaned_text, cleaned, language, modern, pairs, "", name, scored["reasoning"], scored["score"]
-        )
+        name = ensemble.first_model(model)
+        with config.scope(models=name):
+            llm.require_key()
+            pairs = example_pairs(language.code, _gloss_language(modern))
+            scored = _judge(cleaned_text, cleaned, language, modern, pairs, "", name)
+            revised = _revise(
+                cleaned_text, cleaned, language, modern, pairs, "", name, scored["reasoning"], scored["score"]
+            )
     revised["score"] = scored["score"]
     revised["assessment"] = scored["reasoning"]
     return revised

@@ -18,6 +18,7 @@ import json
 from pathlib import Path
 
 from . import languages
+from .errors import UnsupportedPairError
 
 _ROOT = Path(__file__).resolve().parent
 _DATA = _ROOT / "data"
@@ -53,10 +54,9 @@ def orthography(target: str) -> str:
     return _read(f"{language.code}/phonology.txt")
 
 
-def targets(source: str) -> list[str]:
-    """Modern language codes that have a pair file for `source`."""
-    language = languages.ancient(source)
-    folder = _DATA / language.code / "respelling"
+def targets(language: str) -> list[str]:
+    """Voice language codes that have a pair file for `language`."""
+    folder = _DATA / languages.ancient(language).code / "respelling"
     found: list[str] = []
     if folder.is_dir():
         for path in sorted(folder.glob("*.txt")):
@@ -66,28 +66,31 @@ def targets(source: str) -> list[str]:
     return found
 
 
-def pair(source: str, target: str) -> str:
-    """The respelling rules for one ancient language read by one modern voice."""
-    ancient = languages.ancient(source)
-    modern = languages.modern(target)
+def pair(language: str, voice_language: str) -> str:
+    """The respelling rules for one ancient language read by one modern voice.
+
+    Raises `UnsupportedPairError` when the pair has no bundled rules.
+    """
+    ancient = languages.ancient(language)
+    modern = languages.modern(voice_language)
     relative = f"{ancient.code}/respelling/{modern.code}.txt"
     path = _DATA / relative
     if not path.is_file():
         have = ", ".join(targets(ancient.code)) or "(none)"
-        raise ValueError(
+        raise UnsupportedPairError(
             f"no respelling rules for {ancient.code} → {modern.code}. "
             f"Bundled targets for {ancient.code}: {have}."
         )
     return _read(relative)
 
 
-def pair_examples(source: str, target: str) -> str:
+def pair_examples(language: str, voice_language: str) -> str:
     """Worked original, IPA, and respelling lines for one language pair.
 
     Empty when that pair has rules and no examples file.
     """
-    ancient = languages.ancient(source)
-    modern = languages.modern(target)
+    ancient = languages.ancient(language)
+    modern = languages.modern(voice_language)
     relative = f"{ancient.code}/respelling/{modern.code}.examples.txt"
     if not (_DATA / relative).is_file():
         return ""

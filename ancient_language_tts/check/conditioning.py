@@ -107,9 +107,9 @@ class Language:
         return out
 
 
-def language(source: str) -> Language:
-    """The conditioning data of the ancient language `source`."""
-    return _language(languages.ancient(source).code)
+def language(language: str) -> Language:
+    """The conditioning data of the ancient language `language`."""
+    return _language(languages.ancient(language).code)
 
 
 @lru_cache(maxsize=None)

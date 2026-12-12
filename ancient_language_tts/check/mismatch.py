@@ -2,13 +2,13 @@
 
     from ancient_language_tts import check
 
-    frames = check.recognize_phonemes(audio, source="lat-ecc")
+    frames = check.recognize_phonemes(audio, language="lat-ecc")
     result = check.compare(expected_tokens, frames)
     result.mismatch          # 0.12: penalty per unit of expected weight
     result.mistakes          # [Mistake(kind="substituted", expected="t", heard="d", ...), ...]
     result.breakdown()       # the mistakes grouped by (expected, heard), largest first
 
-Inputs: the expected IPA (a token list, or a written line with `source`)
+Inputs: the expected IPA (a token list, or a written line with `language`)
 and the recognizer's frames, each a dict with `probas` (a distribution over
 glyphs) and `confidence`. Frames from `recognize_phonemes` and merged
 phonemes from `phonemes_from_frames` both work.
@@ -198,30 +198,30 @@ class Comparison:
 # ------------------------------------------------------------------ expected
 
 
-def phonemes_only(ipa: Sequence[str] | str, source: str | None = None) -> list[str]:
+def phonemes_only(ipa: Sequence[str] | str, language: str | None = None) -> list[str]:
     """The phoneme tokens of `ipa`: no stress, syllable dots, spaces or punctuation.
 
-    `ipa` is a token list, or a written line, which needs `source` to be cut
-    into tokens (characters that are no token of `source` are kept on their own).
+    `ipa` is a token list, or a written line, which needs `language` to be cut
+    into tokens (characters that are no token of `language` are kept on their own).
     """
-    return [p for p, _, _ in _expected(ipa, source)]
+    return [p for p, _, _ in _expected(ipa, language)]
 
 
 def is_vowel(phoneme: str) -> bool:
     return _canon(phoneme)[:1] in VOWEL_LETTERS
 
 
-def phoneme_weights(ipa: Sequence[str] | str, source: str | None = None) -> list[float]:
+def phoneme_weights(ipa: Sequence[str] | str, language: str | None = None) -> list[float]:
     """The weight of each phoneme of `phonemes_only(ipa)` (see the module docstring)."""
-    return [w for _, w, _ in _expected(ipa, source)]
+    return [w for _, w, _ in _expected(ipa, language)]
 
 
-def _expected(ipa: Sequence[str] | str, source: str | None) -> list[tuple[str, float, str]]:
+def _expected(ipa: Sequence[str] | str, language: str | None) -> list[tuple[str, float, str]]:
     """Each phoneme of `ipa` with its weight and the word it is in."""
     if isinstance(ipa, str):
-        if source is None:
-            raise TypeError("a written IPA line needs `source` to be cut into tokens")
-        tokens, _ = ipa_tokens.parse_with_penalty(ipa, source)
+        if language is None:
+            raise TypeError("a written IPA line needs `language` to be cut into tokens")
+        tokens, _ = ipa_tokens.parse_with_penalty(ipa, language)
     else:
         tokens = list(ipa)
     words: list[list[tuple[str, float]]] = [[]]
@@ -499,12 +499,12 @@ def heard_tokens(frames: Sequence[Mapping], *, pause_ms: int = PAUSE_MS) -> list
 def compare(
     expected: Sequence[str] | str,
     frames: Sequence[Mapping],
-    source: str | None = None,
+    language: str | None = None,
     *,
     collapse: bool = True,
 ) -> Comparison:
     """Align `frames` to the phonemes of `expected` and list the mistakes."""
-    items = _expected(expected, source)
+    items = _expected(expected, language)
     exp = [p for p, _, _ in items]
     weights = [w for _, w, _ in items]
     word_of = [word for _, _, word in items]
@@ -546,12 +546,12 @@ def compare(
 def mismatch(
     expected: Sequence[str] | str,
     frames: Sequence[Mapping],
-    source: str | None = None,
+    language: str | None = None,
     *,
     collapse: bool = True,
 ) -> float:
     """Summed penalty of the mistakes per unit of expected weight."""
-    return compare(expected, frames, source, collapse=collapse).mismatch
+    return compare(expected, frames, language, collapse=collapse).mismatch
 
 
 # ------------------------------------------------------------------ helpers

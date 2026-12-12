@@ -66,6 +66,25 @@ def check(effort: str) -> Effort:
     return effort  # type: ignore[return-value]
 
 
+def choose(tier: Tier | None, effort: Effort | None) -> tuple[Tier, Effort]:
+    """`tier` and `effort`, or the run's settings for the ones left as None."""
+    settings = config.current()
+    return (tier or settings.tier), check(effort or settings.effort)
+
+
+def first_model(model: str | None) -> str:
+    """`model`, or the first model of the run's tier when it is None."""
+    if model is not None:
+        name = model.strip()
+        if not name:
+            raise ValueError("model is empty")
+        return name
+    names = models(config.current().tier)
+    if not names:
+        raise TTSError("No LLM models configured.")
+    return names[0]
+
+
 def models(tier: Tier) -> list[str]:
     """The models asked: `models` when set, else this tier alone."""
     settings = config.current()

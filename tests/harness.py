@@ -204,10 +204,10 @@ def _transcribe(item: tuple[int, str], source: str, target: str, tier: str, effo
     index, text = item
     row: dict[str, Any] = {"index": index, "text": text, "ipa": None, "respelling": None, "takes": {}}
     try:
-        pieces = alt.to_ipa(text, source, method="llm", tier=tier, effort=effort)
-        row["expected"] = alt.chunks.join_ipa(pieces)
-        row["ipa"] = alt.ipa_tokens.render(row["expected"])
-        row["respelling"] = alt.respell_ipa(pieces, source, target, method="llm", tier=tier, effort=effort)
+        ipa = alt.to_ipa(text, source, tier=tier, effort=effort)
+        row["expected"] = ipa.tokens
+        row["ipa"] = str(ipa)
+        row["respelling"] = alt.respell_ipa(ipa, source, target, tier=tier, effort=effort)
     except Exception as exc:
         row["error"] = f"{type(exc).__name__}: {exc}"
         log.warning("sentence %s failed: %s", index, row["error"])
@@ -232,7 +232,7 @@ def _speak(row: dict, voice: dict, target: str) -> bytes | str:
 def _hear(audio: bytes, source: str, expected: list[str]) -> dict:
     from ancient_language_tts import check
 
-    frames = check.recognize_phonemes(audio, source=source)
+    frames = check.recognize_phonemes(audio, language=source)
     comparison = check.compare(expected, frames)
     heard = comparison.frames  # collapsed, modifiers attached: what was aligned
     return {

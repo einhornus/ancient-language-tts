@@ -24,7 +24,7 @@ whose top character is such a modifier is attached to the phoneme before
 it, so `phoneme` is the whole phone. Affricates and diphthongs are two
 phonemes (`t` `ʃ`, `a` `u`), as in the project's `phonemes.json` files.
 
-Pass `source` (an ancient language code) to condition all of this on that
+Pass `language` (an ancient language code) to condition all of this on that
 language (see `conditioning.py`): the model's tokens are mapped by
 `data/<code>/zipa.json` and sounds the language lacks are never chosen. A
 frame's distribution is over those mapped characters, and each merged
@@ -76,7 +76,7 @@ def recognize_phonemes(
     audio: AudioInput,
     sample_rate: int | None = None,
     *,
-    source: str | None = None,
+    language: str | None = None,
     threshold: float = DEFAULT_THRESHOLD,
     top_k: int = 10,
     model_id: str | None = None,
@@ -89,7 +89,7 @@ def recognize_phonemes(
     `sample_rate` if it is not 16 kHz). Returns, in time order, one `Frame`
     per 20 ms frame whose confidence is above `threshold`. Frames at or
     below it are left out, so a gap in the times is silence or blank. With
-    `source` the distributions are conditioned on that ancient language;
+    `language` the distributions are conditioned on that ancient language;
     without it they are over the model's own IPA characters. `top_k` caps
     each frame's `probas`. `phonemes_from_frames` merges the frames into
     phonemes.
@@ -98,28 +98,28 @@ def recognize_phonemes(
     model = get_phoneme_model(model_id, model_file)
     logits = model.get_logits(waveform)
     return frames_from_logits(
-        logits, glyph_table(model.tokens, source), source=source, threshold=threshold, top_k=top_k
+        logits, glyph_table(model.tokens, language), language=language, threshold=threshold, top_k=top_k
     )
 
 
 def recognize(audio: AudioInput, sample_rate: int | None = None, **kwargs) -> list[str]:
     """The phones heard in `audio`, e.g. ``["a", "r", "m", "aː"]``."""
     frames = recognize_phonemes(audio, sample_rate, **kwargs)
-    return [p["phoneme"] for p in phonemes_from_frames(frames, source=kwargs.get("source"))]
+    return [p["phoneme"] for p in phonemes_from_frames(frames, language=kwargs.get("language"))]
 
 
 def hear(
     audio: AudioInput,
-    source: str,
+    language: str,
     sample_rate: int | None = None,
     *,
     pause_ms: int = PAUSE_MS,
     **kwargs,
 ) -> list[str]:
-    """The IPA token list heard in `audio`, in the phonology of `source`.
+    """The IPA token list heard in `audio`, in the phonology of `language`.
 
     Like the rest of the package's IPA: a list of tokens of
-    `data/<source>/phonemes.json`, with a space token wherever the audio
+    `data/<language>/phonemes.json`, with a space token wherever the audio
     pauses for `pause_ms` or longer. The recognizer gives no stress,
     syllable dots or punctuation.
 
@@ -130,8 +130,8 @@ def hear(
     """
     from .mismatch import heard_tokens, prepare_frames
 
-    frames = recognize_phonemes(audio, sample_rate, source=source, **kwargs)
-    conditioning = lang.language(source)
+    frames = recognize_phonemes(audio, sample_rate, language=language, **kwargs)
+    conditioning = lang.language(language)
     tokens: list[str] = []
     for glyph in heard_tokens(prepare_frames(frames), pause_ms=pause_ms):
         tokens.extend([glyph] if glyph == ipa_tokens.SPACE else conditioning.tokenize(glyph))
@@ -150,14 +150,14 @@ def tokens_from_phonemes(phonemes: list[Phoneme], *, pause_ms: int = PAUSE_MS) -
     return tokens
 
 
-def glyph_table(tokens: dict[int, str] | list[str], source: str | None = None) -> dict[int, str]:
+def glyph_table(tokens: dict[int, str] | list[str], language: str | None = None) -> dict[int, str]:
     """{id: glyph} from a token table: special tokens map to `BLANK`.
 
-    With `source`, every token is renamed by that language's rules, and a
+    With `language`, every token is renamed by that language's rules, and a
     token that is no sound of the language maps to `DROP`.
     """
     items = tokens.items() if isinstance(tokens, dict) else enumerate(tokens)
-    conditioning = lang.language(source) if source else None
+    conditioning = lang.language(language) if language else None
     table = {}
     for i, t in items:
         if t in SPECIAL_TOKENS:
@@ -173,7 +173,7 @@ def frames_from_logits(
     logits: np.ndarray,
     glyphs: dict[int, str] | None = None,
     *,
-    source: str | None = None,
+    language: str | None = None,
     threshold: float = DEFAULT_THRESHOLD,
     top_k: int = 10,
     frame_ms: int = TICK_MS,
@@ -182,7 +182,7 @@ def frames_from_logits(
     logits = np.asarray(logits, dtype=np.float64)
     if logits.ndim == 3:
         logits = logits[0]
-    glyphs = glyph_table(ZIPA_TOKENS, source) if glyphs is None else glyphs
+    glyphs = glyph_table(ZIPA_TOKENS, language) if glyphs is None else glyphs
     names, fold = _fold_matrix(glyphs, logits.shape[-1])
 
     probs = _softmax(logits) @ fold  # (time, glyph)
@@ -209,12 +209,12 @@ def frames_from_logits(
 def phonemes_from_frames(
     frames: list[Frame],
     *,
-    source: str | None = None,
+    language: str | None = None,
     top_k: int = 5,
 ) -> list[Phoneme]:
     """Merge the frames of `recognize_phonemes` into phonemes.
 
-    Pass the `source` the frames were recognized with, so that each phoneme
+    Pass the `language` the frames were recognized with, so that each phoneme
     is split into that language's tokens. `top_k` caps each phoneme's
     `probas`.
     """
@@ -240,10 +240,10 @@ def phonemes_from_frames(
             continue
         result.append(_merge_run(run, top_k))
         sizes.append(len(run))
-    if source is None:
+    if language is None:
         return result
 
-    conditioning = lang.language(source)
+    conditioning = lang.language(language)
     split: list[Phoneme] = []
     for phoneme in result:
         for token in conditioning.tokenize(phoneme["phoneme"]):
@@ -255,16 +255,16 @@ def phonemes_from_logits(
     logits: np.ndarray,
     glyphs: dict[int, str] | None = None,
     *,
-    source: str | None = None,
+    language: str | None = None,
     threshold: float = DEFAULT_THRESHOLD,
     top_k: int = 5,
     frame_ms: int = TICK_MS,
 ) -> list[Phoneme]:
     """(time, vocab) logits -> phonemes: `frames_from_logits`, then `phonemes_from_frames`."""
     frames = frames_from_logits(
-        logits, glyphs, source=source, threshold=threshold, top_k=max(top_k, 10), frame_ms=frame_ms
+        logits, glyphs, language=language, threshold=threshold, top_k=max(top_k, 10), frame_ms=frame_ms
     )
-    return phonemes_from_frames(frames, source=source, top_k=top_k)
+    return phonemes_from_frames(frames, language=language, top_k=top_k)
 
 
 def _merge_run(run: list[Frame], top_k: int) -> Phoneme:

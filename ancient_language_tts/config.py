@@ -4,14 +4,19 @@ Bring your own keys. `OPENROUTER_API_KEY` pays for the LLM calls (through
 Pydantic AI). `ELEVENLABS_API_KEY` pays for the speech.
 
 Every setting passed to a step function (`to_ipa`, `respell`,
-`respell_ipa`, `speak`) wins. A missing one is read from the environment,
-then from the nearest `.env` file at or above the current folder, then
-the built-in default:
+`respell_ipa`, `speak`, `say`, ...) wins. A missing one comes from the
+enclosing `using(...)` block, then from `configure(...)`, then from the
+environment, then from the nearest `.env` file at or above the current
+folder, then the built-in default:
 
     OPENROUTER_API_KEY          the LLM key
     ELEVENLABS_API_KEY          the speech key
-    ELEVENLABS_VOICE_ID         a voice for every modern language, instead
-                                of that language's built-in voice
+    ANCIENT_TTS_TIER            LLM cost tier: high (default), medium, low
+    ANCIENT_TTS_EFFORT          how the tier is used: ultra (default), high,
+                                medium, low, basic (see `llm.ensemble`)
+    ELEVENLABS_VOICE_ID         a voice for every voice language, instead
+                                of that language's built-in voice (the
+                                `voice` setting)
     ANCIENT_TTS_ELEVENLABS_MODEL  ElevenLabs model (default eleven_v4)
     ANCIENT_TTS_OUTPUT_FORMAT   audio encoding (default mp3_44100_128)
     ANCIENT_TTS_STABILITY       voice stability, 0 to 1 (default 1). Higher
@@ -36,6 +41,10 @@ the built-in default:
 
 A step function resolves these once and installs them for the run with `use`, so
 nested calls read them with `current` instead of passing them around.
+
+    configure(tier="low", openrouter_api_key="...")   # process-wide defaults
+    with using(cache=False):                           # this block only
+        ...
 """
 
 from __future__ import annotations
@@ -45,9 +54,10 @@ import threading
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Literal, get_args
+
+from typing import Any, Literal, get_args
 
 from dotenv import find_dotenv, load_dotenv
 
@@ -107,7 +117,12 @@ SPEED_RANGE = (0.7, 1.2)
 APP_TITLE = "Ancient Language TTS"
 APP_URL = "https://github.com/einhornus/ancient-language-tts"
 
+DEFAULT_TIER: Tier = "high"
+DEFAULT_EFFORT: Effort = "ultra"
+
 _SETTING_KEYS = frozenset({
+    "tier",
+    "effort",
     "openrouter_api_key",
     "elevenlabs_api_key",
     "models",
@@ -117,7 +132,7 @@ _SETTING_KEYS = frozenset({
     "max_tokens",
     "max_chars",
     "elevenlabs_model",
-    "voice_id",
+    "voice",
     "output_format",
     "stability",
     "similarity_boost",
@@ -127,6 +142,8 @@ _SETTING_KEYS = frozenset({
 
 @dataclass(frozen=True)
 class Settings:
+    tier: Tier = DEFAULT_TIER
+    effort: Effort = DEFAULT_EFFORT
     openrouter_api_key: str | None = None
     elevenlabs_api_key: str | None = None
     models: tuple[str, ...] = ()
@@ -135,7 +152,7 @@ class Settings:
     max_tokens: int = DEFAULT_MAX_TOKENS
     max_chars: int = DEFAULT_MAX_CHARS
     elevenlabs_model: str = DEFAULT_ELEVENLABS_MODEL
-    voice_id: str | None = None
+    voice: str | None = None
     output_format: str = DEFAULT_OUTPUT_FORMAT
     stability: float = DEFAULT_STABILITY
     similarity_boost: float = DEFAULT_SIMILARITY
@@ -164,8 +181,23 @@ class Settings:
         return names
 
 
-def resolve(
+def resolve(**settings: Any) -> Settings:
+    """Settings from the arguments, then `configure`, then the environment and `.env`, then the defaults.
+
+    A keyword left as None is not passed. `tier_models` replaces the model
+    list of each tier it names, e.g. `{"low": ["google/gemini-3-flash-preview"]}`.
+    A tier it leaves out comes from `ANCIENT_TTS_MODELS_<TIER>`, else the
+    built-in list.
+    """
+    _check_keys(settings)
+    passed = {key: value for key, value in settings.items() if value is not None}
+    return _resolve(**{**_configured, **passed})
+
+
+def _resolve(
     *,
+    tier: str | None = None,
+    effort: str | None = None,
     openrouter_api_key: str | None = None,
     elevenlabs_api_key: str | None = None,
     models: str | Sequence[str] | None = None,
@@ -175,19 +207,17 @@ def resolve(
     max_chars: int | None = None,
     tier_models: Mapping[str, str | Sequence[str]] | None = None,
     elevenlabs_model: str | None = None,
-    voice_id: str | None = None,
+    voice: str | None = None,
     output_format: str | None = None,
     stability: float | None = None,
     similarity_boost: float | None = None,
     speed: float | None = None,
 ) -> Settings:
-    """Settings from the arguments, then the environment and `.env`, then the defaults.
-
-    `tier_models` replaces the model list of each tier it names, e.g.
-    `{"low": ["google/gemini-3-flash-preview"]}`. A tier it leaves out comes
-    from `ANCIENT_TTS_MODELS_<TIER>`, else the built-in list.
-    """
     load_env()
+    tier = _choice("tier", tier if tier is not None else os.getenv("ANCIENT_TTS_TIER", ""), TIERS, DEFAULT_TIER)
+    effort = _choice(
+        "effort", effort if effort is not None else os.getenv("ANCIENT_TTS_EFFORT", ""), EFFORTS, DEFAULT_EFFORT
+    )
     openrouter = (openrouter_api_key or os.getenv("OPENROUTER_API_KEY") or "").strip() or None
     elevenlabs = (elevenlabs_api_key or os.getenv("ELEVENLABS_API_KEY") or "").strip() or None
     if models is None:
@@ -198,9 +228,9 @@ def resolve(
     if unknown:
         raise ValueError(f"unknown tier in tier_models: {', '.join(unknown)} (use {', '.join(TIERS)})")
     tiers: dict[Tier, tuple[str, ...]] = {}
-    for tier in TIERS:
-        names = _chain(given[tier]) if tier in given else _chain(os.getenv(f"ANCIENT_TTS_MODELS_{tier.upper()}", ""))
-        tiers[tier] = names or TIER_MODELS[tier]
+    for name in TIERS:
+        names = _chain(given[name]) if name in given else _chain(os.getenv(f"ANCIENT_TTS_MODELS_{name.upper()}", ""))
+        tiers[name] = names or TIER_MODELS[name]
     if cache_dir is None:
         cache_dir = os.getenv("ANCIENT_TTS_CACHE_DIR") or DEFAULT_CACHE_DIR
     if cache is None:
@@ -215,10 +245,10 @@ def resolve(
     )
     if elevenlabs_model is None:
         elevenlabs_model = os.getenv("ANCIENT_TTS_ELEVENLABS_MODEL", "").strip() or DEFAULT_ELEVENLABS_MODEL
-    if voice_id is None:
-        voice_id = os.getenv("ELEVENLABS_VOICE_ID", "").strip() or None
+    if voice is None:
+        voice = os.getenv("ELEVENLABS_VOICE_ID", "").strip() or None
     else:
-        voice_id = voice_id.strip() or None
+        voice = voice.strip() or None
     if output_format is None:
         output_format = os.getenv("ANCIENT_TTS_OUTPUT_FORMAT", "").strip() or DEFAULT_OUTPUT_FORMAT
     stability = _unit(
@@ -233,6 +263,8 @@ def resolve(
     )
     speed = _speed(speed if speed is not None else os.getenv("ANCIENT_TTS_SPEED", ""))
     return Settings(
+        tier=tier,  # type: ignore[arg-type]
+        effort=effort,  # type: ignore[arg-type]
         openrouter_api_key=openrouter,
         elevenlabs_api_key=elevenlabs,
         models=chain,
@@ -241,13 +273,22 @@ def resolve(
         max_tokens=max_tokens,
         max_chars=max_chars,
         elevenlabs_model=elevenlabs_model.strip(),
-        voice_id=voice_id,
+        voice=voice,
         output_format=output_format.strip(),
         stability=stability,
         similarity_boost=similarity_boost,
         speed=speed,
         tiers=tiers,
     )
+
+
+def _choice(name: str, raw: str, choices: tuple[str, ...], default: str) -> str:
+    value = raw.strip().lower() if isinstance(raw, str) else raw
+    if not value:
+        return default
+    if value not in choices:
+        raise ValueError(f"unknown {name} {raw!r}. Choose one of: {', '.join(choices)}")
+    return value
 
 
 def _count(name: str, raw: int | str, default: int) -> int:
@@ -331,10 +372,34 @@ def _bare(model: str) -> str:
 
 
 _current: ContextVar[Settings | None] = ContextVar("ancient_tts_settings", default=None)
+_configured: dict[str, Any] = {}
+
+
+def _check_keys(settings: Mapping[str, object]) -> None:
+    unknown = sorted(set(settings) - _SETTING_KEYS)
+    if unknown:
+        raise TypeError(f"unknown setting: {', '.join(unknown)}. Settings: {', '.join(sorted(_SETTING_KEYS))}")
+
+
+def configure(**settings: Any) -> Settings:
+    """Set process-wide defaults, below call arguments and `using` and above the environment.
+
+    The defaults become exactly the settings given: `configure()` clears
+    them. A value is checked now, so a bad one raises here. Returns the
+    settings a call with no arguments would now use.
+
+        configure(tier="low", effort="basic", openrouter_api_key="sk-...")
+    """
+    global _configured
+    _check_keys(settings)
+    given = {key: value for key, value in settings.items() if value is not None}
+    resolved = _resolve(**given)  # validate before installing
+    _configured = given
+    return resolved
 
 
 def current() -> Settings:
-    """The settings installed by `use`, or ones resolved from the environment."""
+    """The settings installed by `use`, or ones resolved from `configure` and the environment."""
     settings = _current.get()
     return settings if settings is not None else resolve()
 
@@ -350,18 +415,38 @@ def use(settings: Settings) -> Iterator[Settings]:
 
 @contextmanager
 def scope(**kwargs: object) -> Iterator[Settings]:
-    """Install `resolve(**kwargs)` for the block.
+    """Install the settings `kwargs` name, on top of the ones already installed, for the block.
 
-    A keyword left as None is read from the environment. When every keyword
-    is None and a settings object is already installed, that object stays:
-    an outer call can call the inner steps and they keep its keys.
+    A keyword left as None is not passed. With no settings installed, the
+    others come from `configure`, the environment, and the defaults. Inside
+    an installed block, the others keep that block's values: an outer call
+    can call the inner steps and they keep its keys.
     """
-    unknown = sorted(set(kwargs) - _SETTING_KEYS)
-    if unknown:
-        raise TypeError(f"unknown setting: {', '.join(unknown)}")
+    _check_keys(kwargs)
     passed = {key: value for key, value in kwargs.items() if value is not None}
-    if passed or _current.get() is None:
+    outer = _current.get()
+    if outer is None:
         with use(resolve(**passed)):
             yield current()
+    elif not passed:
+        yield outer
     else:
-        yield current()
+        with use(_layer(outer, passed)):
+            yield current()
+
+
+using = scope
+
+
+def _layer(outer: Settings, passed: dict[str, Any]) -> Settings:
+    """`outer` with the settings in `passed` replaced, each checked as `resolve` checks it."""
+    fresh = _resolve(**passed)
+    changes: dict[str, Any] = {}
+    for key in passed:
+        if key == "tier_models":
+            tiers = dict(outer.tiers)
+            tiers.update({tier: fresh.tiers[tier] for tier in passed[key]})
+            changes["tiers"] = tiers
+        else:
+            changes[key] = getattr(fresh, key)
+    return replace(outer, **changes)

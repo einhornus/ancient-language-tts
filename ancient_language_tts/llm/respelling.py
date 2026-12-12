@@ -132,9 +132,9 @@ def _examples_score_block(source: str, target: str) -> str:
     )
 
 
-def system_prompt(lang: str, phonetics_lang: str) -> str:
-    ancient = languages.ancient(lang)
-    modern = languages.modern(phonetics_lang)
+def system_prompt(language: str, voice_language: str) -> str:
+    ancient = languages.ancient(language)
+    modern = languages.modern(voice_language)
     return (
         f"You turn an IPA transcription of {ancient.name} into spelling a "
         f"{modern.name} text-to-speech voice can read aloud.\n"
@@ -168,18 +168,18 @@ def user_prompt(text: str, ipa: list[str], ancient: AncientLanguage, modern: Mod
 
 def respell(
     pieces: Sequence[chunks.Chunk],
-    source: str,
-    target: str = "en",
+    language: str,
+    voice_language: str,
     *,
-    tier: Tier = "high",
-    effort: Effort = "ultra",
+    tier: Tier | None = None,
+    effort: Effort | None = None,
     **settings: Any,
 ) -> str:
-    """Respell IPA chunks into `target`, keeping the line with the highest mean score of each.
+    """Respell IPA chunks into `voice_language`, keeping the line with the highest mean score of each.
 
     `pieces` is what `to_ipa` returns: a list of `{"text": ..., "ipa": [...]}`.
     Each chunk is respelled on its own with its own text, which the model
-    uses for word boundaries only. `source` is the ancient-language code
+    uses for word boundaries only. `language` is the ancient-language code
     the IPA came from. The lines are joined in order with a space.
 
     `effort` decides how the models of `tier` are used (see `llm.ensemble`).
@@ -197,20 +197,21 @@ def respell(
     respelling is dropped. One that still cannot score that line, or still
     cannot rewrite it, keeps the first line. One that still cannot score a
     standing line is left out of the mean. When `models` is set, that list is
-    the tier. Settings are the settings of `config`.
+    the tier. Settings are the settings of `config`; `tier` and `effort`
+    left as None come from them (default "high" and "ultra").
     """
-    ensemble.check(effort)
     parts = chunks.ensure(pieces)
     with config.scope(**settings):
+        tier, effort = ensemble.choose(tier, effort)
         if len(parts) == 1:
-            return _ensemble(parts[0]["text"], parts[0]["ipa"], source, target, tier, effort)
+            return _ensemble(parts[0]["text"], parts[0]["ipa"], language, voice_language, tier, effort)
         lines: list[str] = []
         for index, part in enumerate(parts, start=1):
             log.info(
                 "respelling piece %s/%s, %s IPA characters",
                 index, len(parts), len(ipa_tokens.render(part["ipa"])),
             )
-            lines.append(_ensemble(part["text"], part["ipa"], source, target, tier, effort))
+            lines.append(_ensemble(part["text"], part["ipa"], language, voice_language, tier, effort))
         return " ".join(lines)
 
 
@@ -282,9 +283,9 @@ def _draft(
     return spelled
 
 
-def score_system_prompt(lang: str, phonetics_lang: str) -> str:
-    ancient = languages.ancient(lang)
-    modern = languages.modern(phonetics_lang)
+def score_system_prompt(language: str, voice_language: str) -> str:
+    ancient = languages.ancient(language)
+    modern = languages.modern(voice_language)
     return (
         f"Your task is to judge one spelling of {ancient.name} IPA for a "
         f"{modern.name} text-to-speech voice, exactly as written.\n"
@@ -352,29 +353,28 @@ def score_respelling(
     text: str,
     ipa: list[str],
     respelling: str,
-    lang: str,
-    phonetics_lang: str,
-    model: str,
+    language: str,
+    voice_language: str,
+    *,
+    model: str | None = None,
     **settings: Any,
 ) -> dict[str, Any]:
-    """Score how well `respelling` renders `ipa` for `phonetics_lang`.
+    """Score how well `respelling` renders `ipa` for a `voice_language` voice.
 
-    `model` is one OpenRouter id, and it is the only model asked. Settings
+    `model` is one OpenRouter id, and it is the only model asked; left as
+    None, it is the first model of the tier. Settings
     are the settings of `config`. The dict has `reasoning` and
     `score`. `score` runs from 0 to 1000.
     """
     cleaned_text = text.strip()
-    cleaned_ipa = ipa_tokens.ensure(ipa, lang)
+    cleaned_ipa = ipa_tokens.ensure(ipa, language)
     cleaned = respelling.strip()
-    name = model.strip()
     if not cleaned:
         raise ValueError("respelling is empty")
-    if not name:
-        raise ValueError("model is empty")
-    settings = dict(settings)
-    settings["models"] = name
     with config.scope(**settings):
-        return _judge(cleaned_text, cleaned_ipa, cleaned, lang, phonetics_lang, name)
+        name = ensemble.first_model(model)
+        with config.scope(models=name):
+            return _judge(cleaned_text, cleaned_ipa, cleaned, language, voice_language, name)
 
 
 def _total(scores: dict[str, int]) -> int:
@@ -415,9 +415,9 @@ def _judge(
     return {"reasoning": _reasoning(result), "score": score}
 
 
-def improve_system_prompt(lang: str, phonetics_lang: str) -> str:
-    ancient = languages.ancient(lang)
-    modern = languages.modern(phonetics_lang)
+def improve_system_prompt(language: str, voice_language: str) -> str:
+    ancient = languages.ancient(language)
+    modern = languages.modern(voice_language)
     return (
         f"You correct a spelling of {ancient.name} IPA for a {modern.name} "
         "text-to-speech voice.\n"
@@ -489,33 +489,34 @@ def improve_respelling(
     text: str,
     ipa: list[str],
     respelling: str,
-    lang: str,
-    phonetics_lang: str,
-    model: str,
+    language: str,
+    voice_language: str,
+    *,
+    model: str | None = None,
     **settings: Any,
 ) -> dict[str, Any]:
     """Rewrite `respelling` after scoring it.
 
     The call asks `score_respelling` first. The rewrite sees that reasoning,
     the passage, the IPA, the original respelling, and the conversion rules.
-    `model` is the only OpenRouter id asked. The dict has `text`,
+    `model` is the only OpenRouter id asked; left as None, it is the first
+    model of the tier. The dict has `text`,
     `reasoning`, `score`, and `assessment`.
     """
-    scored = score_respelling(text, ipa, respelling, lang, phonetics_lang, model, **settings)
-    name = model.strip()
-    passed = dict(settings)
-    passed["models"] = name
-    with config.scope(**passed):
-        revised = _revise(
-            text.strip(),
-            ipa_tokens.ensure(ipa, lang),
-            respelling.strip(),
-            lang,
-            phonetics_lang,
-            name,
-            scored["reasoning"],
-            scored["score"],
-        )
+    with config.scope(**settings):
+        name = ensemble.first_model(model)
+        scored = score_respelling(text, ipa, respelling, language, voice_language, model=name)
+        with config.scope(models=name):
+            revised = _revise(
+                text.strip(),
+                ipa_tokens.ensure(ipa, language),
+                respelling.strip(),
+                language,
+                voice_language,
+                name,
+                scored["reasoning"],
+                scored["score"],
+            )
     revised["score"] = scored["score"]
     revised["assessment"] = scored["reasoning"]
     return revised

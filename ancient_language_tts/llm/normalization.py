@@ -88,8 +88,8 @@ def _standard_block(code: str) -> str:
     )
 
 
-def system_prompt(source: str) -> str:
-    language = languages.ancient(source)
+def system_prompt(language: str) -> str:
+    language = languages.ancient(language)
     return (
         f"You bring a passage of {language.name} into one academic standard of "
         "spelling.\n"
@@ -119,22 +119,23 @@ def user_prompt(text: str, language: AncientLanguage) -> str:
 
 def normalize(
     text: str,
-    source: str,
+    language: str,
     *,
-    tier: Tier = "high",
-    effort: Effort = "ultra",
+    tier: Tier | None = None,
+    effort: Effort | None = None,
     **settings: Any,
 ) -> str:
-    """Rewrite `text` into our spelling standard for `source`, keeping the best line of each piece.
+    """Rewrite `text` into our spelling standard for `language`, keeping the best line of each piece.
 
     `effort` decides how the models of `tier` are used (see `llm.ensemble`),
     as for `to_ipa`. A passage longer than `max_chars` is split on sentence
     boundaries, each piece is normalized on its own, and the pieces are
     joined in order with a space. When `models` is set, that list is the
-    tier. Settings are the settings of `config`.
+    tier. Settings are the settings of `config`; `tier` and `effort` left
+    as None come from them (default "high" and "ultra").
     """
-    ensemble.check(effort)
     with config.scope(**settings):
+        tier, effort = ensemble.choose(tier, effort)
         parts = chunks.split(text)
         if not parts:
             raise ValueError("text is empty")
@@ -149,7 +150,7 @@ def normalize(
         for index, part in enumerate(parts, start=1):
             if len(parts) > 1:
                 log.info("normalizing piece %s/%s, %s characters", index, len(parts), len(part))
-            lines.append(_ensemble(part, source, tier, effort))
+            lines.append(_ensemble(part, language, tier, effort))
         return " ".join(lines)
 
 
@@ -199,8 +200,8 @@ def _draft(text: str, language: AncientLanguage, model: str) -> str:
     return line
 
 
-def score_system_prompt(source: str) -> str:
-    language = languages.ancient(source)
+def score_system_prompt(language: str) -> str:
+    language = languages.ancient(language)
     return (
         f"Your task is to judge one normalization of a passage of {language.name} "
         "into our academic standard of spelling, exactly as written.\n"
@@ -244,26 +245,26 @@ def score_user_prompt(text: str, normalized: str, language: AncientLanguage) -> 
     )
 
 
-def score_normalization(text: str, normalized: str, lang: str, model: str, **settings: Any) -> dict[str, Any]:
-    """Score how well `normalized` brings `text` into our standard for `lang`.
+def score_normalization(
+    text: str, normalized: str, language: str, *, model: str | None = None, **settings: Any
+) -> dict[str, Any]:
+    """Score how well `normalized` brings `text` into our standard for `language`.
 
-    `model` is one OpenRouter id, and it is the only model asked. Settings
+    `model` is one OpenRouter id, and it is the only model asked; left as
+    None, it is the first model of the tier. Settings
     are the settings of `config`. The dict has `reasoning` and `score`,
     which runs from 0 to 1000.
     """
     cleaned_text = text.strip()
     cleaned = normalized.strip()
-    name = model.strip()
     if not cleaned_text:
         raise ValueError("text is empty")
     if not cleaned:
         raise ValueError("normalized text is empty")
-    if not name:
-        raise ValueError("model is empty")
-    settings = dict(settings)
-    settings["models"] = name
     with config.scope(**settings):
-        return _judge(cleaned_text, cleaned, lang, name)
+        name = ensemble.first_model(model)
+        with config.scope(models=name):
+            return _judge(cleaned_text, cleaned, language, name)
 
 
 def _total(scores: dict[str, int]) -> int:
@@ -296,8 +297,8 @@ def _judge(text: str, normalized: str, lang: str, model: str) -> dict[str, Any]:
     return {"reasoning": _reasoning(result), "score": score}
 
 
-def improve_system_prompt(source: str) -> str:
-    language = languages.ancient(source)
+def improve_system_prompt(language: str) -> str:
+    language = languages.ancient(language)
     return (
         f"You correct a normalization of a passage of {language.name} into our "
         "academic standard of spelling.\n"
@@ -336,20 +337,24 @@ def improve_user_prompt(
     )
 
 
-def improve_normalization(text: str, normalized: str, lang: str, model: str, **settings: Any) -> dict[str, Any]:
+def improve_normalization(
+    text: str, normalized: str, language: str, *, model: str | None = None, **settings: Any
+) -> dict[str, Any]:
     """Rewrite `normalized` after scoring it.
 
     The call asks `score_normalization` first. The rewrite sees that
     reasoning, the passage, the original line, and the examples of our
-    standard. `model` is the only OpenRouter id asked. The dict has `text`,
-    `reasoning`, `score`, and `assessment`.
+    standard. `model` is the only OpenRouter id asked; left as None, it is
+    the first model of the tier. The dict has `text`, `reasoning`, `score`,
+    and `assessment`.
     """
-    scored = score_normalization(text, normalized, lang, model, **settings)
-    name = model.strip()
-    passed = dict(settings)
-    passed["models"] = name
-    with config.scope(**passed):
-        revised = _revise(text.strip(), normalized.strip(), lang, name, scored["reasoning"], scored["score"])
+    with config.scope(**settings):
+        name = ensemble.first_model(model)
+        scored = score_normalization(text, normalized, language, model=name)
+        with config.scope(models=name):
+            revised = _revise(
+                text.strip(), normalized.strip(), language, name, scored["reasoning"], scored["score"]
+            )
     revised["score"] = scored["score"]
     revised["assessment"] = scored["reasoning"]
     return revised

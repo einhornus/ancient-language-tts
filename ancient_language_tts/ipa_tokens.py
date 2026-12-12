@@ -70,9 +70,9 @@ class IpaParseError(TTSError):
     """A line that is not made only of allowed IPA tokens."""
 
 
-def phonemes(source: str) -> tuple[str, ...]:
-    """The phoneme inventory of `source`, from data/<code>/phonemes.json."""
-    return _phonemes(languages.ancient(source).code)
+def phonemes(language: str) -> tuple[str, ...]:
+    """The phoneme inventory of `language`, from data/<code>/phonemes.json."""
+    return _phonemes(languages.ancient(language).code)
 
 
 @lru_cache(maxsize=None)
@@ -90,9 +90,9 @@ def _phonemes(code: str) -> tuple[str, ...]:
     return items
 
 
-def allowed(source: str) -> frozenset[str]:
-    """Every token a line of `source` may hold."""
-    return _allowed(languages.ancient(source).code)
+def allowed(language: str) -> frozenset[str]:
+    """Every token a line of `language` may hold."""
+    return _allowed(languages.ancient(language).code)
 
 
 @lru_cache(maxsize=None)
@@ -105,13 +105,13 @@ def render(tokens: Sequence[str]) -> str:
     return "".join(tokens)
 
 
-def parse(text: str, source: str) -> list[str]:
-    """Cut a written IPA line into allowed tokens of `source`, strictly.
+def parse(text: str, language: str) -> list[str]:
+    """Cut a written IPA line into allowed tokens of `language`, strictly.
 
     Reads the line as `parse_with_penalty` does, then raises
     `IpaParseError` when any character is not an allowed token.
     """
-    code = languages.ancient(source).code
+    code = languages.ancient(language).code
     tokens, _ = parse_with_penalty(text, code)
     allowed_set = _allowed(code)
     line = render(tokens)
@@ -123,8 +123,8 @@ def parse(text: str, source: str) -> list[str]:
     return tokens
 
 
-def parse_with_penalty(text: str, source: str) -> tuple[list[str], float]:
-    """Cut a written IPA line into tokens of `source`, keeping unknown symbols.
+def parse_with_penalty(text: str, language: str) -> tuple[list[str], float]:
+    """Cut a written IPA line into tokens of `language`, keeping unknown symbols.
 
     Strips one pair of /…/ or […] brackets and leading asterisks, folds runs
     of whitespace into one space (or one line break when the run holds one),
@@ -136,7 +136,7 @@ def parse_with_penalty(text: str, source: str) -> tuple[list[str], float]:
     Raises `IpaParseError` when the line is empty or holds no allowed
     phoneme at all.
     """
-    code = languages.ancient(source).code
+    code = languages.ancient(language).code
     line = _normalize(text)
     if not line:
         raise IpaParseError("the IPA line is empty")
@@ -147,28 +147,28 @@ def parse_with_penalty(text: str, source: str) -> tuple[list[str], float]:
     return tokens, penalty(tokens, code)
 
 
-def unknown(tokens: Sequence[str], source: str) -> list[str]:
-    """The tokens that are not allowed tokens of `source`, in order."""
-    allowed_set = _allowed(languages.ancient(source).code)
+def unknown(tokens: Sequence[str], language: str) -> list[str]:
+    """The tokens that are not allowed tokens of `language`, in order."""
+    allowed_set = _allowed(languages.ancient(language).code)
     return [token for token in tokens if token not in allowed_set]
 
 
-def penalty(tokens: Sequence[str], source: str) -> float:
+def penalty(tokens: Sequence[str], language: str) -> float:
     """The share of symbol tokens (all but the special ones) that are not allowed."""
     symbols = [token for token in tokens if token not in SPECIAL]
     if not symbols:
         return 0.0
-    return len(unknown(symbols, source)) / len(symbols)
+    return len(unknown(symbols, language)) / len(symbols)
 
 
-def drop_unknown(tokens: Sequence[str], source: str) -> list[str]:
-    """`tokens` without the ones that are not allowed tokens of `source`."""
-    allowed_set = _allowed(languages.ancient(source).code)
+def drop_unknown(tokens: Sequence[str], language: str) -> list[str]:
+    """`tokens` without the ones that are not allowed tokens of `language`."""
+    allowed_set = _allowed(languages.ancient(language).code)
     return [token for token in tokens if token in allowed_set]
 
 
-def ensure(ipa: Sequence[str], source: str, *, allow_unknown: bool = False) -> list[str]:
-    """Check that `ipa` is a token list of `source` and return it as a list.
+def ensure(ipa: Sequence[str], language: str, *, allow_unknown: bool = False) -> list[str]:
+    """Check that `ipa` is a token list of `language` and return it as a list.
 
     A plain string is refused, since a string is a sequence of characters,
     not of tokens. Use `parse` for a written line. With `allow_unknown`,
@@ -179,7 +179,7 @@ def ensure(ipa: Sequence[str], source: str, *, allow_unknown: bool = False) -> l
     tokens = list(ipa)
     if not tokens:
         raise ValueError("ipa is empty")
-    code = languages.ancient(source).code
+    code = languages.ancient(language).code
     if allow_unknown:
         return tokens
     allowed_set = _allowed(code)

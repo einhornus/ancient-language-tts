@@ -1,5 +1,10 @@
 """Language codes.
 
+The *language* is the ancient language this package transcribes
+(`AncientLanguage`). The *voice language* is the modern language a voice
+reads it in (`ModernLanguage`). Look either up by code or English name
+with `ancient` and `modern` (`alt.language` and `alt.voice_language`).
+
 Ancient languages are the ones this package transcribes. `lat-ecc` is
 Ecclesiastical Latin in the Italian school. `grc` is
 Koine Greek of the first century AD. Other stages of those languages are different phonologies
@@ -17,12 +22,31 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .errors import UnknownLanguageError
+
 
 @dataclass(frozen=True)
 class AncientLanguage:
     code: str
     name: str
     era: str
+    # The voice language `respell` and `say` use when none is given: the
+    # pair the tests tune for this language.
+    default_voice_language: str
+
+    @property
+    def voice_languages(self) -> list[str]:
+        """Voice languages the LLM pipeline can respell into (the bundled pair files)."""
+        from . import rules
+
+        return rules.targets(self.code)
+
+    @property
+    def rule_voice_languages(self) -> list[str]:
+        """Voice languages this language's rule engine can respell into."""
+        from . import rule_based
+
+        return rule_based.engine(self.code).voice_languages()
 
     def as_dict(self) -> dict[str, str]:
         return {"code": self.code, "name": self.name, "era": self.era}
@@ -50,14 +74,15 @@ ANCIENT: tuple[AncientLanguage, ...] = (
         "lat-ecc",
         "Ecclesiastical Latin",
         "Italian school, Roman pronunciation",
+        "it",
     ),
-    AncientLanguage("grc", "Koine Greek", "Roman-era Koine, 1st century AD"),
-    AncientLanguage("eme", "Early Modern English", "c. 1600 AD"),
-    AncientLanguage("enm", "Middle English", "London, c. 1400 AD"),
-    AncientLanguage("ang", "Old English", "Late West Saxon, c. 900 AD"),
-    AncientLanguage("gem-pro", "Proto-Germanic", "c. 200 AD"),
-    AncientLanguage("ine-pro", "Proto-Indo-European", "c. 3000 BC"),
-    AncientLanguage("sla-pro", "Proto-Slavic", "Middle Common Slavic, c. 750–800 AD"),
+    AncientLanguage("grc", "Koine Greek", "Roman-era Koine, 1st century AD", "el"),
+    AncientLanguage("eme", "Early Modern English", "c. 1600 AD", "en"),
+    AncientLanguage("enm", "Middle English", "London, c. 1400 AD", "en"),
+    AncientLanguage("ang", "Old English", "Late West Saxon, c. 900 AD", "nl"),
+    AncientLanguage("gem-pro", "Proto-Germanic", "c. 200 AD", "nl"),
+    AncientLanguage("ine-pro", "Proto-Indo-European", "c. 3000 BC", "uk"),
+    AncientLanguage("sla-pro", "Proto-Slavic", "Middle Common Slavic, c. 750–800 AD", "uk"),
 )
 
 # George is the premade voice ElevenLabs documents as the safe default.
@@ -182,28 +207,27 @@ def _normalize(value: str) -> str:
 
 
 def ancient(code: str) -> AncientLanguage:
-    """The ancient language `code` names. Accepts the code or the English name."""
+    """The ancient language `code` names. Accepts the code or the English name.
+
+    Raises `UnknownLanguageError` for any other name.
+    """
     key = _ANCIENT_ALIASES.get(_normalize(code), _normalize(code))
     try:
         return _ANCIENT_BY_CODE[key]
     except KeyError:
         codes = ", ".join(item.code for item in ANCIENT)
-        raise ValueError(f"unknown ancient language {code!r}. Codes: {codes}") from None
+        raise UnknownLanguageError(f"unknown ancient language {code!r}. Codes: {codes}") from None
 
 
 def modern(code: str) -> ModernLanguage:
-    """The modern language `code` names. Accepts the code or the English name."""
+    """The modern (voice) language `code` names. Accepts the code or the English name.
+
+    Raises `UnknownLanguageError` for any other name.
+    """
     key = _MODERN_ALIASES.get(_normalize(code), _normalize(code))
     try:
         return _MODERN_BY_CODE[key]
     except KeyError:
         codes = ", ".join(item.code for item in MODERN)
-        raise ValueError(f"unknown modern language {code!r}. Codes: {codes}") from None
+        raise UnknownLanguageError(f"unknown modern language {code!r}. Codes: {codes}") from None
 
-
-def ancient_languages() -> list[dict[str, str]]:
-    return [item.as_dict() for item in ANCIENT]
-
-
-def modern_languages() -> list[dict[str, str]]:
-    return [item.as_dict() for item in MODERN]

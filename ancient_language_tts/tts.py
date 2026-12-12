@@ -75,22 +75,23 @@ _MIN_GAIN_DB = 0.05
 
 def synthesize(
     text: str,
-    target: str = "en",
+    voice_language: str,
     output: str | Path | None = None,
     *,
-    voice_id: str | None = None,
+    voice: str | None = None,
     seed: int | None = None,
     normalize: bool = True,
     **settings: Any,
 ) -> bytes:
-    """Synthesize `text`, already spelled in `target`. Returns the audio bytes.
+    """Synthesize `text`, already spelled in `voice_language`. Returns the audio bytes.
 
-    When `output` is set, the bytes are also written there. `voice_id`
-    overrides the language's voice and `ELEVENLABS_VOICE_ID` for this call.
-    `normalize=False` returns the take at the level ElevenLabs gave it.
+    When `output` is set, the bytes are also written there. `voice` (an
+    ElevenLabs voice id) overrides the `voice` setting (`ELEVENLABS_VOICE_ID`)
+    and the language's voice for this call. `normalize=False` returns the
+    take at the level ElevenLabs gave it.
     """
     with config.scope(**settings):
-        return _synthesize(text, target, output=output, voice_id=voice_id, seed=seed, normalize=normalize)
+        return _synthesize(text, voice_language, output=output, voice_id=voice, seed=seed, normalize=normalize)
 
 
 def _synthesize(
@@ -109,9 +110,9 @@ def _synthesize(
         raise ValueError("text is empty")
     if not settings.elevenlabs_api_key:
         raise TTSError("No ElevenLabs key. Pass elevenlabs_api_key= or set ELEVENLABS_API_KEY.")
-    chosen = (voice_id or settings.voice_id or language.voice_id).strip()
+    chosen = (voice_id or settings.voice or language.voice_id).strip()
     if not chosen:
-        raise TTSError(f"no voice for {language.code}. Pass voice_id= or set ELEVENLABS_VOICE_ID.")
+        raise TTSError(f"no voice for {language.code}. Pass voice= or set ELEVENLABS_VOICE_ID.")
     model = settings.elevenlabs_model
     output_format = settings.output_format
     if seed is not None and not 0 <= seed <= _SEED_MAX:

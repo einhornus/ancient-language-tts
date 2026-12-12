@@ -98,7 +98,7 @@ def run(source: str, target: str) -> dict:
         "settings": {"source": source, "target": target, "sentences": len(rows),
                      "tier": TIER, "effort": EFFORT, "ground_truth": "llm"},
         "overall": {step: summarize(rows, step) for step in STEPS},
-        "rule_targets": rule_based.engine(source).targets(),
+        "rule_targets": rule_based.engine(source).voice_languages(),
         "invalid_rule_ipa": [
             {"index": r["index"], "error": r["text_to_ipa"]["invalid"]}
             for r in rows if "invalid" in r.get("text_to_ipa", {})
@@ -181,9 +181,9 @@ def compare(source: str, target: str, index: int, text: str) -> dict:
     row: dict[str, Any] = {"index": index, "text": text}
     # The LLM path exactly as harness._transcribe calls it, so it hits the cache.
     try:
-        pieces = alt.to_ipa(text, source, method="llm", tier=TIER, effort=EFFORT)
-        llm_ipa = alt.ipa_tokens.render(alt.chunks.join_ipa(pieces))
-        llm_respelling = alt.respell_ipa(pieces, source, target, method="llm", tier=TIER, effort=EFFORT)
+        pieces = alt.to_ipa(text, source, tier=TIER, effort=EFFORT)
+        llm_ipa = str(pieces)
+        llm_respelling = alt.respell_ipa(pieces, source, target, tier=TIER, effort=EFFORT)
     except Exception as exc:
         row["error"] = f"{type(exc).__name__}: {exc}"
         return row

@@ -74,8 +74,8 @@ PENALTY_FACTOR = 2.0
 WEIGHTS = {"values": 5.0, "syllables": 1.0, "stress": 2.0, "line": 1.0}
 
 
-def system_prompt(source: str) -> str:
-    language = languages.ancient(source)
+def system_prompt(language: str) -> str:
+    language = languages.ancient(language)
     return (
         f"You transcribe {language.name} into the International Phonetic Alphabet.\n"
         "You do not translate or modernize the passage. The ipa field is the "
@@ -130,10 +130,10 @@ def user_prompt(text: str, language: AncientLanguage) -> str:
 
 def to_ipa(
     text: str,
-    source: str,
+    language: str,
     *,
-    tier: Tier = "high",
-    effort: Effort = "ultra",
+    tier: Tier | None = None,
+    effort: Effort | None = None,
     **settings: Any,
 ) -> list[chunks.Chunk]:
     """Transcribe `text` into IPA, piece by piece, keeping the best line of each piece.
@@ -163,9 +163,11 @@ def to_ipa(
     A passage longer than `max_chars` is split on sentence boundaries, and
     each piece is transcribed on its own: one chunk per piece.
     `api.respell` respells each piece before it transcribes the next.
+    `tier` and `effort` left as None come from the settings (default
+    "high" and "ultra").
     """
-    ensemble.check(effort)
     with config.scope(**settings):
+        tier, effort = ensemble.choose(tier, effort)
         parts = chunks.split(text)
         if not parts:
             raise ValueError("text is empty")
@@ -180,7 +182,7 @@ def to_ipa(
         for index, part in enumerate(parts, start=1):
             if len(parts) > 1:
                 log.info("piece %s/%s, %s characters", index, len(parts), len(part))
-            pieces.append({"text": part, "ipa": _ensemble(part, source, tier, effort)})
+            pieces.append({"text": part, "ipa": _ensemble(part, language, tier, effort)})
         return pieces
 
 
@@ -227,8 +229,8 @@ def _draft(text: str, language: AncientLanguage, model: str) -> list[str]:
     return ipa
 
 
-def score_system_prompt(source: str) -> str:
-    language = languages.ancient(source)
+def score_system_prompt(language: str) -> str:
+    language = languages.ancient(language)
     return (
         f"Your task is to judge one IPA transcription of {language.name}, "
         "exactly as written.\n"
@@ -288,11 +290,13 @@ def score_user_prompt(text: str, ipa: list[str], language: AncientLanguage) -> s
     )
 
 
-def score_ipa(text: str, ipa: list[str], lang: str, model: str, **settings: Any) -> dict[str, Any]:
-    """Score how well `ipa` (a token list) renders `text` in `lang`.
+def score_ipa(
+    text: str, ipa: list[str], language: str, *, model: str | None = None, **settings: Any
+) -> dict[str, Any]:
+    """Score how well `ipa` (a token list) renders `text` in `language`.
 
-    `model` is one OpenRouter id, and it is the only model asked. Settings
-    are the settings of `config`. The dict has `reasoning`, `score`, and
+    `model` is one OpenRouter id, and it is the only model asked; left as
+    None, it is the first model of the tier. Settings are the settings of `config`. The dict has `reasoning`, `score`, and
     `penalty`. `score` runs from 0 to 1000 and is already cut by
     `PENALTY_FACTOR` times `penalty`, the share of symbols in `ipa` that are
     outside the inventory.
@@ -300,14 +304,11 @@ def score_ipa(text: str, ipa: list[str], lang: str, model: str, **settings: Any)
     cleaned_text = text.strip()
     if not cleaned_text:
         raise ValueError("text is empty")
-    cleaned_ipa = ipa_tokens.ensure(ipa, lang, allow_unknown=True)
-    name = model.strip()
-    if not name:
-        raise ValueError("model is empty")
-    settings = dict(settings)
-    settings["models"] = name
+    cleaned_ipa = ipa_tokens.ensure(ipa, language, allow_unknown=True)
     with config.scope(**settings):
-        return _judge(cleaned_text, cleaned_ipa, lang, name)
+        name = ensemble.first_model(model)
+        with config.scope(models=name):
+            return _judge(cleaned_text, cleaned_ipa, language, name)
 
 
 def _total(scores: dict[str, int]) -> int:
@@ -358,8 +359,8 @@ def _penalize(score: int, penalty: float) -> int:
     return round(score * max(0.0, 1.0 - PENALTY_FACTOR * penalty))
 
 
-def improve_system_prompt(source: str) -> str:
-    language = languages.ancient(source)
+def improve_system_prompt(language: str) -> str:
+    language = languages.ancient(language)
     return (
         f"You correct an IPA transcription of {language.name}.\n"
         "You are given the passage, a transcription of it, and an assessment "
@@ -413,27 +414,29 @@ def improve_user_prompt(
     )
 
 
-def improve_ipa(text: str, ipa: list[str], lang: str, model: str, **settings: Any) -> dict[str, Any]:
+def improve_ipa(
+    text: str, ipa: list[str], language: str, *, model: str | None = None, **settings: Any
+) -> dict[str, Any]:
     """Rewrite `ipa` (a token list) after scoring it.
 
     The call asks `score_ipa` first. The rewrite sees that reasoning, the
     passage, the original IPA, and the language's phonetic rules. `model`
-    is the only OpenRouter id asked. The dict has `ipa` (a token list),
-    `reasoning`, `score`, and `assessment`.
+    is the only OpenRouter id asked; left as None, it is the first model of
+    the tier. The dict has `ipa` (a token list), `reasoning`, `score`, and
+    `assessment`.
     """
-    scored = score_ipa(text, ipa, lang, model, **settings)
-    name = model.strip()
-    passed = dict(settings)
-    passed["models"] = name
-    with config.scope(**passed):
-        revised = _revise(
-            text.strip(),
-            ipa_tokens.ensure(ipa, lang, allow_unknown=True),
-            lang,
-            name,
-            scored["reasoning"],
-            scored["score"],
-        )
+    with config.scope(**settings):
+        name = ensemble.first_model(model)
+        scored = score_ipa(text, ipa, language, model=name)
+        with config.scope(models=name):
+            revised = _revise(
+                text.strip(),
+                ipa_tokens.ensure(ipa, language, allow_unknown=True),
+                language,
+                name,
+                scored["reasoning"],
+                scored["score"],
+            )
     revised["score"] = scored["score"]
     revised["assessment"] = scored["reasoning"]
     return revised

@@ -4,10 +4,10 @@
 
     check.hear("out/lat-ecc.it.1.mp3", "lat-ecc")
     # ["b", "ɔ", "r", "ɛ", "a", "s", " ", "ɛ", "t", ...]   tokens of lat-ecc
-    frames = check.recognize_phonemes(audio_bytes, source="grc")
+    frames = check.recognize_phonemes(audio_bytes, language="grc")
     # [{"start_ms": 40, "end_ms": 60, "confidence": 0.93,
     #   "probas": [("p", 0.81), ("b", 0.12), ...]}, ...]   one per confident frame
-    check.phonemes_from_frames(frames, source="grc")
+    check.phonemes_from_frames(frames, language="grc")
     # [{"phoneme": "pʰ", "start_ms": 40, "end_ms": 120, "confidence": 0.93,
     #   "probas": [("p", 0.81), ("b", 0.12), ...]}, ...]
     check.recognize("out/eme.en.1.mp3")
@@ -16,9 +16,9 @@
     # 0.12: frames aligned to the expected phonemes, penalty per weight (mismatch.py)
 
 ZIPA is a multilingual phone recognizer (88 training languages) that writes
-IPA directly (its vocabulary: `data/zipa_tokens.json`). With a `source`,
+IPA directly (its vocabulary: `data/zipa_tokens.json`). With a `language`,
 recognition is conditioned on that language through
-`data/<source>/zipa.json`; see `conditioning.py`. Needs the optional
+`data/<language>/zipa.json`; see `conditioning.py`. Needs the optional
 dependencies: pip install 'ancient-language-tts[check]'. The ONNX weights
 (~1.2 GB, or `ZIPA_MODEL_FILE=model.int8.onnx` for ~300 MB) download from
 the Hugging Face Hub on first use.
